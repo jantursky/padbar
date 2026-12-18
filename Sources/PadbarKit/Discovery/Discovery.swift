@@ -33,6 +33,24 @@ public enum Discovery {
         }
     }
 
+    /// Samsung TVs announce themselves for AirPlay and name the maker in the record.
+    public static func browseSamsung() -> AsyncStream<[DiscoveredTV]> {
+        AsyncStream { continuation in
+            let browser = NWBrowser(for: .bonjourWithTXTRecord(type: "_airplay._tcp", domain: nil), using: .tcp)
+            browser.browseResultsChangedHandler = { results, _ in
+                let found = results.compactMap { result -> DiscoveredTV? in
+                    guard case .service(let name, _, _, _) = result.endpoint,
+                        case .bonjour(let record) = result.metadata, record["manufacturer"] == "Samsung"
+                    else { return nil }
+                    return DiscoveredTV(name: name, endpoint: result.endpoint)
+                }
+                continuation.yield(found.sorted { $0.name < $1.name })
+            }
+            continuation.onTermination = { _ in browser.cancel() }
+            browser.start(queue: DispatchQueue(label: "PadbarKit.Samsung"))
+        }
+    }
+
     /// Looks up the IPv4 address behind a Bonjour result.
     public static func resolveHost(_ tv: DiscoveredTV, timeout: TimeInterval = 5) async throws -> String {
         let parameters = NWParameters.tcp

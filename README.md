@@ -17,6 +17,7 @@ local network. No developer mode, ADB, account or cloud service.
 - Touch surface: swipe for arrows, click to select, two-finger click for back, hold for a long press.
 - Hold any key to long press it. While the popover is open the arrows, Return, Esc and Space drive the TV.
 - Remote mode: press ⌃⌥R and drive the TV with the keyboard. Keys can be remapped.
+- Can send volume and mute straight to a Samsung TV, for boxes that cannot change the volume themselves.
 - Types text from the Mac into the focused field on the TV.
 - Launches apps by link or package name from an editable grid.
 - Shows whether the TV is online, asleep or offline, and reconnects after sleep.

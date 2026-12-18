@@ -10,6 +10,8 @@ public enum PadbarError: Error, Equatable, Sendable {
     /// The code typed by the user does not match the one on the TV.
     case wrongCode
     case pairingRejected
+    /// The Samsung TV did not allow this Mac to change the volume.
+    case volumeRefused
     case timedOut
     case connectionClosed
     case notConnected
@@ -24,6 +26,8 @@ extension PadbarError: LocalizedError {
         case .notPaired: return "The TV does not recognise this Mac. Pair again."
         case .certificateChanged: return "The TV's certificate changed since pairing. Pair again."
         case .wrongCode: return "That code does not match the one on the TV."
+        case .volumeRefused:
+            return "The Samsung TV did not allow Padbar. Allow it in the TV's device connection settings."
         case .pairingRejected: return "The TV rejected pairing."
         case .timedOut: return "The TV did not answer in time."
         case .connectionClosed: return "The TV closed the connection."

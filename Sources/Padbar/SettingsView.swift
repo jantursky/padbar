@@ -115,6 +115,7 @@ private struct GeneralSettings: View {
                 .frame(height: 48)
             }
             .card()
+            VolumeSettings(model: model, preferences: preferences)
             if let error { Text(error).foregroundStyle(.red) }
             Caption("No account, no cloud. Everything stays on this Mac.")
         }
@@ -129,6 +130,39 @@ private struct GeneralSettings: View {
             self.error = error.localizedDescription
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+private struct VolumeSettings: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var preferences: Preferences
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Text("Volume goes to")
+                Spacer()
+                Picker("Volume goes to", selection: selection) {
+                    Text(model.selected?.name ?? "The paired TV").tag(String?.none)
+                    ForEach(names, id: \.self) { Text($0).tag(String?.some($0)) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            .frame(height: 48)
+            .card()
+            Caption(model.volumeNote ?? "Pick your Samsung TV if the volume keys do nothing.")
+        }
+    }
+
+    private var names: [String] {
+        let found = model.samsungTVs.map(\.name)
+        guard let current = preferences.volumeTV?.name, !found.contains(current) else { return found }
+        return found + [current]
+    }
+
+    private var selection: Binding<String?> {
+        Binding(get: { preferences.volumeTV?.name }, set: { model.chooseVolumeTV(named: $0) })
     }
 }
 

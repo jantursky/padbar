@@ -14,6 +14,6 @@
     <key>NSLocalNetworkUsageDescription</key>
     <string>Padbar finds and controls TVs on your local network.</string>
     <key>NSBonjourServices</key>
-    <array><string>_androidtvremote2._tcp</string></array>
+    <array><string>_androidtvremote2._tcp</string><string>_airplay._tcp</string></array>
 </dict>
 </plist>

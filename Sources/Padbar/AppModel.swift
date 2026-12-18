@@ -19,7 +19,12 @@ final class AppModel: ObservableObject {
     /// Keys to light up in the remote, however they were pressed.
     @Published private(set) var litKeys: Set<RemoteKey> = []
 
+    @Published private(set) var samsungTVs: [DiscoveredTV] = []
+    @Published private(set) var volumeNote: String?
+
     let preferences = Preferences()
+    private var samsung: SamsungRemote?
+    private var volumeQueue: Task<Void, Never>?
 
     private let store = DeviceStore()
     private let identities: IdentityStore = KeychainIdentityStore()
@@ -43,6 +48,7 @@ final class AppModel: ObservableObject {
         perform { self.list = try self.store.load() }
         registerHotKey()
         browse()
+        browseSamsung()
         connect()
 
         let center = NSWorkspace.shared.notificationCenter
@@ -139,7 +145,73 @@ final class AppModel: ObservableObject {
 
     func press(_ key: RemoteKey, _ press: KeyAction = .short) {
         light(key, press)
+        if preferences.volumeTV != nil, [.volumeUp, .volumeDown, .mute].contains(key) {
+            return sendVolume(key, press)
+        }
         enqueue { try await $0.send(key, press: press) }
+    }
+
+    // MARK: Volume through a Samsung TV
+
+    private func browseSamsung() {
+        Task {
+            for await found in Discovery.browseSamsung() {
+                samsungTVs = found
+                // Follow the TV when its address changes.
+                if let current = preferences.volumeTV, let tv = found.first(where: { $0.name == current.name }),
+                    let host = try? await Discovery.resolveHost(tv), host != current.host
+                {
+                    preferences.volumeTV?.host = host
+                    samsung = nil
+                }
+            }
+        }
+    }
+
+    func chooseVolumeTV(named name: String?) {
+        let old = samsung
+        samsung = nil
+        volumeNote = nil
+        Task { await old?.disconnect() }
+        guard let name, let tv = samsungTVs.first(where: { $0.name == name }) else {
+            preferences.volumeTV = nil
+            return
+        }
+        Task {
+            do {
+                preferences.volumeTV = VolumeTV(name: name, host: try await Discovery.resolveHost(tv))
+                volumeNote = "Choose Allow on the TV if it asks."
+                guard let remote = volumeRemote() else { return }
+                try await remote.connect()
+                SamsungKeychain.save(await remote.credentials, for: name)
+                volumeNote = "Connected"
+            } catch {
+                volumeNote = error.localizedDescription
+            }
+        }
+    }
+
+    private func volumeRemote() -> SamsungRemote? {
+        guard let tv = preferences.volumeTV else { return nil }
+        if samsung == nil {
+            samsung = SamsungRemote(host: tv.host, credentials: SamsungKeychain.load(tv.name))
+        }
+        return samsung
+    }
+
+    private func sendVolume(_ key: RemoteKey, _ press: KeyAction) {
+        guard let remote = volumeRemote(), let name = preferences.volumeTV?.name else { return }
+        let previous = volumeQueue
+        volumeQueue = Task {
+            await previous?.value
+            do {
+                try await remote.send(key, press: press)
+                SamsungKeychain.save(await remote.credentials, for: name)
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 
     private func light(_ key: RemoteKey, _ press: KeyAction) {

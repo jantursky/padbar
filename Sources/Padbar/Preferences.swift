@@ -45,6 +45,8 @@ final class Preferences: ObservableObject {
     @Published var apps: [AppShortcut] { didSet { store(apps, "apps") } }
     @Published var mapping: KeyMapping { didSet { store(mapping, "keyMapping") } }
     @Published var hotKey: Shortcut { didSet { store(hotKey, "hotKey") } }
+    /// `nil` sends volume keys to the streaming box like every other key.
+    @Published var volumeTV: VolumeTV? { didSet { store(volumeTV, "volumeTV") } }
 
     init() {
         func load<T: Decodable>(_ key: String) -> T? {
@@ -53,6 +55,7 @@ final class Preferences: ObservableObject {
         apps = load("apps") ?? AppShortcut.defaults
         mapping = load("keyMapping") ?? .standard
         hotKey = load("hotKey") ?? .standard
+        volumeTV = load("volumeTV")
     }
 
     private func store<T: Encodable>(_ value: T, _ key: String) {
