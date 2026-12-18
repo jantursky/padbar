@@ -3,105 +3,162 @@ import SwiftUI
 
 struct RemoteView: View {
     @ObservedObject var model: AppModel
+    @AppStorage("inputMode") private var mode = InputMode.buttons
 
     var body: some View {
         VStack(spacing: 12) {
-            header
-            if let message = model.errorMessage {
+            if !pairing { header }
+            if let message = model.errorMessage, !pairing {
                 Text(message)
                     .font(.callout)
                     .foregroundStyle(.red)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if model.pairingStep != .idle || model.selected == nil {
+            if pairing {
                 PairingView(model: model)
-            } else if case .failed(let error) = model.status, error == .notPaired || error == .certificateChanged,
-                let device = model.selected
-            {
-                Text(error.localizedDescription)
-                Button("Pair again") { model.repair(device) }
             } else {
-                controls.disabled(model.status != .connected)
-                if model.status == .connected {
-                    AppGrid(model: model, preferences: model.preferences)
-                    TextEntry(model: model)
-                }
+                connection
             }
-            Divider()
             footer
         }
         .padding(16)
-        .frame(width: 288)
-        .buttonStyle(PillButtonStyle())
-        .foregroundStyle(Theme.ink)
+        .frame(width: 344)
         .tint(Theme.iris)
-        .background(Theme.canvas)
+        .background(PopoverKeys(model: model))
+    }
+
+    private var pairing: Bool { model.pairingStep != .idle || model.selected == nil }
+
+    @ViewBuilder
+    private var connection: some View {
+        let name = model.selected?.name ?? "TV"
+        switch model.status {
+        case .failed(let error) where error == .notPaired || error == .certificateChanged:
+            Notice(
+                symbol: "exclamationmark", tint: .orange, title: "Pairing is no longer valid",
+                detail: error.localizedDescription
+            ) {
+                Button {
+                    if let device = model.selected { model.repair(device) }
+                } label: {
+                    Text("Pair again").padding(.horizontal, 22).frame(height: 34)
+                }
+                .buttonStyle(.glassPrimary)
+            }
+        case .connected where model.state.isOn == false:
+            Notice(symbol: "moon.zzz.fill", title: "\(name) is asleep", detail: "Press power to wake it") {
+                Button {
+                    model.press(.power)
+                } label: {
+                    Label("Wake", systemImage: "power").padding(.horizontal, 22).frame(height: 34)
+                }
+                .buttonStyle(.glassPrimary)
+            }
+        case .connected:
+            Picker("Input", selection: $mode) {
+                Text("Buttons").tag(InputMode.buttons)
+                Text("Touch").tag(InputMode.touch)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            controls
+            AppGrid(model: model, preferences: model.preferences)
+            TextEntry(model: model)
+        case .connecting:
+            Notice(symbol: "wifi", title: "Connecting to \(name)…", detail: "This takes a few seconds") {
+                ProgressView().controlSize(.small)
+            }
+        case .disconnected, .failed:
+            Notice(symbol: "wifi.slash", title: "\(name) is offline", detail: "Padbar keeps trying to reconnect") {
+                Text("Same network? Is Local Network access allowed?")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var header: some View {
         HStack {
-            Menu(model.selected?.name ?? "No TV") {
-                ForEach(model.list.devices) { device in
-                    Button(device.name) { model.select(device) }
+            VStack(alignment: .leading, spacing: 2) {
+                Menu(model.selected?.name ?? "No TV") {
+                    ForEach(model.list.devices) { device in
+                        Button(device.name) { model.select(device) }
+                    }
+                    if !model.unpaired.isEmpty { Divider() }
+                    ForEach(model.unpaired) { tv in
+                        Button("Pair with \(tv.name)") { model.pair(with: tv) }
+                    }
                 }
-                if !model.unpaired.isEmpty { Divider() }
-                ForEach(model.unpaired) { tv in
-                    Button("Pair with \(tv.name)") { model.pair(with: tv) }
-                }
+                .menuStyle(.borderlessButton)
+                .font(.system(size: 15, weight: .bold))
+                .fixedSize()
+                StatusLabel(model: model)
             }
-            .fixedSize()
             Spacer()
-            StatusLabel(model: model)
-            KeyButton(model: model, key: .power, symbol: "power", title: "Power")
+            KeyButton(model: model, key: .power, symbol: "power", title: "Power", height: 34)
+                .foregroundStyle(.red)
+                .frame(width: 34)
                 .disabled(model.status != .connected)
         }
     }
 
     private var controls: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                KeyButton(model: model, key: .up, symbol: "chevron.up", title: "Up")
-                HStack(spacing: 4) {
-                    KeyButton(model: model, key: .left, symbol: "chevron.left", title: "Left")
-                    KeyButton(model: model, key: .select, symbol: "circle.fill", title: "Select")
-                        .buttonStyle(PillButtonStyle(primary: true))
-                    KeyButton(model: model, key: .right, symbol: "chevron.right", title: "Right")
-                }
-                KeyButton(model: model, key: .down, symbol: "chevron.down", title: "Down")
+        VStack(spacing: 10) {
+            switch mode {
+            case .buttons: DirectionPad(model: model)
+            case .touch: TouchSurface(model: model)
             }
-            HStack {
-                KeyButton(model: model, key: .back, symbol: "arrow.uturn.backward", title: "Back")
-                KeyButton(model: model, key: .home, symbol: "house", title: "Home")
-                KeyButton(model: model, key: .menu, symbol: "line.3.horizontal", title: "Menu")
-                KeyButton(model: model, key: .allApps, symbol: "square.grid.2x2", title: "Apps")
+            HStack(spacing: 10) {
+                textKey(.back, "Back")
+                textKey(.home, "Home")
+                textKey(.menu, "Menu")
+                textKey(.allApps, "Apps")
             }
-            HStack {
-                KeyButton(model: model, key: .rewind, symbol: "backward.fill", title: "Rewind")
-                KeyButton(model: model, key: .playPause, symbol: "playpause.fill", title: "Play or pause")
-                KeyButton(model: model, key: .fastForward, symbol: "forward.fill", title: "Fast forward")
+            HStack(spacing: 10) {
+                KeyGroup(
+                    model: model,
+                    keys: [
+                        (.rewind, "backward.fill", "Rewind"),
+                        (.playPause, "playpause.fill", "Play or pause"),
+                        (.fastForward, "forward.fill", "Fast forward"),
+                    ])
+                KeyGroup(
+                    model: model,
+                    keys: [
+                        (.volumeDown, "minus", "Volume down"),
+                        (.mute, model.state.volume?.muted == true ? "speaker.slash.fill" : "speaker.wave.2", "Mute"),
+                        (.volumeUp, "plus", "Volume up"),
+                    ]
+                )
+                .frame(width: 132)
             }
-            HStack {
-                KeyButton(model: model, key: .volumeDown, symbol: "speaker.minus", title: "Volume down")
-                KeyButton(model: model, key: .mute, symbol: "speaker.slash", title: "Mute")
-                KeyButton(model: model, key: .volumeUp, symbol: "speaker.plus", title: "Volume up")
-                if let volume = model.state.volume, volume.maximum > 0 {
-                    Text(volume.muted ? "Muted" : "\(volume.level)/\(volume.maximum)")
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.muted)
-                }
-            }
+        }
+    }
+
+    private func textKey(_ key: RemoteKey, _ title: String) -> some View {
+        HoldKey(model: model, key: key, title: title) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .glass(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
     }
 
     private var footer: some View {
         HStack {
-            Button("Keyboard") { model.showRemoteMode() }
-                .help("Remote mode (\(model.preferences.hotKey.label))")
+            Button("Keyboard mode  \(model.preferences.hotKey.label)") { model.showRemoteMode() }
             Spacer()
             Button("Settings") { model.showSettings() }
             Button("Quit") { NSApp.terminate(nil) }
         }
+        .buttonStyle(.plain)
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
     }
+}
+
+private enum InputMode: String {
+    case buttons, touch
 }
 
 struct KeyButton: View {
@@ -109,15 +166,63 @@ struct KeyButton: View {
     let key: RemoteKey
     let symbol: String
     let title: String
+    var height: CGFloat = 30
 
     var body: some View {
-        Button {
-            model.press(key)
-        } label: {
-            Image(systemName: symbol).frame(width: 28, height: 20)
+        HoldKey(model: model, key: key, title: title) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .frame(maxWidth: .infinity, minHeight: height)
+                .glass(Capsule())
         }
-        .help(title)
-        .accessibilityLabel(title)
+    }
+}
+
+/// Several keys sharing one glass capsule.
+private struct KeyGroup: View {
+    let model: AppModel
+    let keys: [(key: RemoteKey, symbol: String, title: String)]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(keys, id: \.key) { item in
+                HoldKey(model: model, key: item.key, title: item.title) {
+                    Image(systemName: item.symbol).frame(maxWidth: .infinity, minHeight: 38)
+                }
+            }
+        }
+        .glass(Capsule())
+    }
+}
+
+private struct DirectionPad: View {
+    let model: AppModel
+
+    var body: some View {
+        ZStack {
+            Color.clear.glass(Circle())
+            arrow(.up, "chevron.up", "Up").offset(y: -76)
+            arrow(.down, "chevron.down", "Down").offset(y: 76)
+            arrow(.left, "chevron.left", "Left").offset(x: -76)
+            arrow(.right, "chevron.right", "Right").offset(x: 76)
+            HoldKey(model: model, key: .select, title: "Select") {
+                Text("OK")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 82, height: 82)
+                    .glass(Circle(), tint: Theme.iris)
+            }
+        }
+        .frame(width: 204, height: 204)
+        .padding(.vertical, 4)
+    }
+
+    private func arrow(_ key: RemoteKey, _ symbol: String, _ title: String) -> some View {
+        HoldKey(model: model, key: key, title: title) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 52, height: 52)
+        }
     }
 }
 
@@ -127,16 +232,27 @@ struct StatusLabel: View {
     var body: some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 7, height: 7)
-            Text(text).font(.callout).foregroundStyle(Theme.muted)
+            Text(text).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
         }
         .accessibilityElement(children: .combine)
     }
 
     private var asleep: Bool { model.state.isOn == false }
 
+    private var detail: String {
+        var parts = [asleep ? "Asleep" : "Online"]
+        if !asleep, let app = model.preferences.apps.first(where: { $0.link == model.state.currentApp }) {
+            parts.append(app.name)
+        }
+        if let volume = model.state.volume, volume.maximum > 0 {
+            parts.append(volume.muted ? "Muted" : "Volume \(volume.level)/\(volume.maximum)")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var text: String {
         switch model.status {
-        case .connected: return asleep ? "Asleep" : "Online"
+        case .connected: return detail
         case .connecting: return "Connecting"
         case .disconnected, .failed: return "Offline"
         }
@@ -151,63 +267,34 @@ struct StatusLabel: View {
     }
 }
 
-private struct PairingView: View {
-    @ObservedObject var model: AppModel
-    @State private var code = ""
-    @State private var address = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            switch model.pairingStep {
-            case .idle:
-                Text("Choose your TV").font(.headline)
-                if model.unpaired.isEmpty {
-                    Text("Searching the network…").foregroundStyle(Theme.muted)
-                }
-                ForEach(model.unpaired) { tv in
-                    Button(tv.name) { model.pair(with: tv) }
-                }
-                HStack {
-                    TextField("IP address", text: $address)
-                        .onSubmit { model.pair(address: address) }
-                    Button("Pair") { model.pair(address: address) }
-                }
-            case .connecting(let name):
-                ProgressView("Connecting to \(name)…")
-                Button("Cancel") { model.cancelPairing() }
-            case .enterCode(let name):
-                Text("Enter the code shown on \(name)")
-                TextField("6 characters", text: $code)
-                    .font(.system(.title2, design: .monospaced))
-                    .onSubmit { model.submit(code: code) }
-                HStack {
-                    Button("Cancel") { model.cancelPairing() }
-                    Spacer()
-                    Button("Pair") { model.submit(code: code) }
-                        .buttonStyle(PillButtonStyle(primary: true))
-                        .disabled(code.count != 6)
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.pairingStep) { _ in code = "" }
-    }
-}
-
 private struct AppGrid: View {
     let model: AppModel
     @ObservedObject var preferences: Preferences
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 6) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 8) {
             ForEach(preferences.apps) { app in
-                Button {
-                    model.launch(app)
-                } label: {
-                    Text(app.name).lineLimit(1).frame(maxWidth: .infinity)
-                }
+                tile(app.name, mark: String(app.name.prefix(1)), tint: tint(app.name)) { model.launch(app) }
             }
+            tile("Add", mark: "+", tint: nil) { model.showSettings() }
         }
+    }
+
+    private func tile(_ name: String, mark: String, tint: Color?, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 5) {
+            Button(action: action) {
+                Text(mark).font(.system(size: 21, weight: .bold)).frame(width: 50, height: 50)
+            }
+            .buttonStyle(GlassButtonStyle(shape: RoundedRectangle(cornerRadius: 13, style: .continuous), tint: tint))
+            .accessibilityLabel(name)
+            Text(name).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+
+    /// A stable colour per name, so that no brand artwork is needed.
+    private func tint(_ name: String) -> Color {
+        let hue = name.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 360 }
+        return Color(hue: Double(hue) / 360, saturation: 0.75, brightness: 0.8).opacity(0.85)
     }
 }
 
@@ -217,13 +304,22 @@ private struct TextEntry: View {
 
     var body: some View {
         HStack {
-            TextField("Type on the TV", text: $text)
+            TextField("Type on TV…", text: $text)
+                .textFieldStyle(.plain)
                 .onSubmit(send)
-            Button("Send", action: send).disabled(text.isEmpty)
+            Button(action: send) {
+                Text("Send").padding(.horizontal, 12).frame(height: 26)
+            }
+            .buttonStyle(.glassPrimary)
+            .disabled(text.isEmpty)
         }
+        .padding(.leading, 12)
+        .padding(4)
+        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(Color.primary.opacity(0.07)))
     }
 
     private func send() {
+        guard !text.isEmpty else { return }
         model.type(text)
         text = ""
     }

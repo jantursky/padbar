@@ -1,59 +1,59 @@
-import AppKit
 import SwiftUI
 
-/// Colours from design/DESIGN.md, resolved for the current appearance.
+/// Colours and glass surfaces from design/DESIGN.md.
 enum Theme {
-    static let canvas = color(light: 0xFFFFFF, dark: 0x05061B)
-    static let ink = color(light: 0x141414, dark: 0xF4F4F6)
-    static let muted = color(light: 0x656565, dark: 0xA5A6B5)
-    static let hairline = color(light: 0xE5E7EB, dark: 0x26283F)
-    static let iris = color(light: 0x0036FF, dark: 0x2F5BFF)
-    static let wash = color(light: 0xE1ECFF, dark: 0x16204A)
+    static let iris = Color(.sRGB, red: 0, green: 0.21, blue: 1)
+}
 
-    private static func color(light: UInt32, dark: UInt32) -> Color {
-        Color(
-            nsColor: NSColor(name: nil) { appearance in
-                let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-                return NSColor(
-                    srgbRed: CGFloat(hex >> 16 & 0xFF) / 255,
-                    green: CGFloat(hex >> 8 & 0xFF) / 255,
-                    blue: CGFloat(hex & 0xFF) / 255,
-                    alpha: 1
-                )
-            })
+extension View {
+    /// Liquid Glass on macOS 26 and later, a translucent material before that.
+    @ViewBuilder
+    func glass<S: InsettableShape>(_ shape: S, tint: Color? = nil) -> some View {
+        #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                glassEffect(.regular.tint(tint).interactive(), in: shape)
+            } else {
+                material(shape, tint: tint)
+            }
+        #else
+            material(shape, tint: tint)
+        #endif
+    }
+
+    private func material<S: InsettableShape>(_ shape: S, tint: Color?) -> some View {
+        background(shape.fill(tint ?? Color.clear))
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(shape.strokeBorder(Color.white.opacity(0.3)))
     }
 }
 
-/// Pill button: hairline outline, or filled iris for the primary action.
-struct PillButtonStyle: ButtonStyle {
-    var primary = false
+/// A glass button; `tint` colours the glass for the primary action.
+struct GlassButtonStyle<S: InsettableShape>: ButtonStyle {
+    var shape: S
+    var tint: Color?
 
     func makeBody(configuration: Configuration) -> some View {
-        Pill(configuration: configuration, primary: primary)
+        Surface(configuration: configuration, shape: shape, tint: tint)
     }
 
-    private struct Pill: View {
+    private struct Surface: View {
         let configuration: Configuration
-        let primary: Bool
+        let shape: S
+        let tint: Color?
         @Environment(\.isEnabled) private var isEnabled
-        @State private var hovering = false
 
         var body: some View {
             configuration.label
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(primary ? Color.white : Theme.ink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(fill))
-                .overlay(Capsule().strokeBorder(primary ? Color.clear : Theme.hairline))
-                .contentShape(Capsule())
+                .foregroundStyle(tint == nil ? Color.primary : Color.white)
+                .contentShape(shape)
+                .glass(shape, tint: tint)
                 .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
-                .onHover { hovering = $0 }
-        }
-
-        private var fill: Color {
-            if primary { return Theme.iris.opacity(hovering ? 0.9 : 1) }
-            return hovering && isEnabled ? Theme.wash : Color.clear
         }
     }
+}
+
+extension ButtonStyle where Self == GlassButtonStyle<Capsule> {
+    static var glassPill: GlassButtonStyle<Capsule> { GlassButtonStyle(shape: Capsule()) }
+    static var glassPrimary: GlassButtonStyle<Capsule> { GlassButtonStyle(shape: Capsule(), tint: Theme.iris) }
 }

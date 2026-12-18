@@ -7,7 +7,7 @@ import SwiftUI
 final class RemoteModeController: NSObject, NSWindowDelegate {
     private unowned let model: AppModel
     private var panel: NSPanel?
-    private var held: [UInt16: RemoteKey] = [:]
+    private lazy var keys = KeyForwarder(model: model)
     private var previousApp: NSRunningApplication?
 
     init(model: AppModel) {
@@ -22,15 +22,17 @@ final class RemoteModeController: NSObject, NSWindowDelegate {
         guard panel == nil else { return }
         previousApp = NSWorkspace.shared.frontmostApplication
         let panel = KeyPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: 120),
-            styleMask: [.titled, .closable, .utilityWindow],
+            contentRect: NSRect(x: 0, y: 0, width: 280, height: 350),
+            styleMask: [.titled, .closable, .utilityWindow, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         panel.title = "Remote mode"
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
         panel.level = .floating
         panel.isReleasedWhenClosed = false
-        panel.contentView = NSHostingView(rootView: RemoteModeView(model: model))
+        panel.contentView = glassContent(RemoteModeView(model: model, preferences: model.preferences))
         panel.delegate = self
         panel.onKey = { [weak self] event in self?.handle(event) ?? false }
         panel.center()
@@ -49,32 +51,15 @@ final class RemoteModeController: NSObject, NSWindowDelegate {
             close()
             return true
         }
-        // Leave other shortcuts, including the toggle hot key, alone.
-        guard event.modifierFlags.intersection([.command, .control]).isEmpty else { return false }
-        if event.type == .keyUp {
-            guard let key = held.removeValue(forKey: event.keyCode) else { return false }
-            model.press(key, .up)
-            return true
-        }
-        guard let key = model.preferences.mapping.key(for: event.keyCode) else { return false }
-        if !event.isARepeat {
-            held[event.keyCode] = key
-            model.press(key, .down)
-        }
-        return true
-    }
-
-    private func releaseAll() {
-        held.values.forEach { model.press($0, .up) }
-        held = [:]
+        return keys.handle(event)
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        releaseAll()
+        keys.releaseAll()
     }
 
     func windowWillClose(_ notification: Notification) {
-        releaseAll()
+        keys.releaseAll()
         panel = nil
         previousApp?.activate()
     }
@@ -93,17 +78,42 @@ private final class KeyPanel: NSPanel {
 
 private struct RemoteModeView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var preferences: Preferences
 
     var body: some View {
-        VStack(spacing: 8) {
-            StatusLabel(model: model)
-            Text("Arrows, Return, Esc, Space, + and − control the TV.")
-                .multilineTextAlignment(.center)
-            Text("\(model.preferences.hotKey.label) or ⌘W closes this window.")
-                .font(.callout)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Remote mode").font(.system(size: 16, weight: .bold))
+                Spacer()
+                StatusLabel(model: model)
+            }
+            Text("Your Mac keyboard drives the TV")
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+            row([.up, .down, .left, .right], "Move")
+            row([.select], "Select")
+            row([.back], "Back")
+            row([.playPause], "Play / Pause")
+            row([.volumeUp, .volumeDown], "Volume")
+            HStack {
+                KeyChip(label: "⌘ W")
+                Spacer()
+                Text("Close, or \(preferences.hotKey.label)").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
         }
-        .padding()
-        .frame(width: 300)
+        .padding(20)
+        .frame(width: 280)
+    }
+
+    /// Shows the first Mac key bound to each of `keys`, so remapping is reflected here.
+    private func row(_ keys: [RemoteKey], _ title: String) -> some View {
+        let labels = keys.compactMap { key in
+            preferences.mapping.bindings.filter { $0.value == key }.keys.min().map(keyLabel)
+        }
+        return HStack {
+            KeyChip(label: labels.isEmpty ? "Not set" : labels.joined(separator: " "))
+            Spacer()
+            Text(title).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
     }
 }

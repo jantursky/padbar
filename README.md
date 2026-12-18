@@ -14,12 +14,14 @@ local network. No developer mode, ADB, account or cloud service.
 
 - Finds TVs with Bonjour, or takes an IP address. Pairs once with the code on screen.
 - D-pad, Select, Back, Home, Menu, Apps, transport keys, power and volume.
+- Touch surface: swipe for arrows, click to select, two-finger click for back, hold for a long press.
+- Hold any key to long press it. While the popover is open the arrows, Return, Esc and Space drive the TV.
 - Remote mode: press ⌃⌥R and drive the TV with the keyboard. Keys can be remapped.
 - Types text from the Mac into the focused field on the TV.
 - Launches apps by link or package name from an editable grid.
 - Shows whether the TV is online, asleep or offline, and reconnects after sleep.
 
-Not there yet: media key forwarding, trackpad mode, the ADB extras and the
+Not there yet: media key forwarding, pointer (mouse) control, the ADB extras and the
 SHIELD-only features, and a notarized download.
 
 ## Build and run

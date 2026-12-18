@@ -41,6 +41,16 @@ Fonts come from `@fontsource/inter-tight`, `@fontsource/inter` and
 - Primary: filled iris, white label, pill, padding 10 by 20.
 - Secondary: transparent, 1 px ink border (hairline inside dense controls), pill.
 
+## Mac app
+The app follows macOS rather than the web pages: glass surfaces, system light
+and dark appearance, system font.
+
+- Controls are Liquid Glass on macOS 26 and later, a translucent material with a
+  thin light edge before that. No raised gradients or heavy shadows.
+- Iris tints the glass of the primary action only (OK, Send, Pair).
+- App tiles are tinted glass with a monogram, a stable colour per name.
+- The remote has two inputs: Buttons (round pad) and Touch (swipe surface).
+
 ## Do not
 - Add a second saturated colour to the interface.
 - Use weight 700 for headings, heavy drop shadows or square corners on controls.

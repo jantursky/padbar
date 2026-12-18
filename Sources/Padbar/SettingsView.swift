@@ -15,11 +15,14 @@ final class SettingsWindowController {
     func show() {
         if window == nil {
             let new = NSWindow(
-                contentViewController: NSHostingController(
-                    rootView: SettingsView(model: model, preferences: model.preferences)
-                ))
+                contentRect: NSRect(x: 0, y: 0, width: 460, height: 440),
+                styleMask: [.titled, .closable, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
             new.title = "Padbar Settings"
-            new.styleMask = [.titled, .closable]
+            new.titlebarAppearsTransparent = true
+            new.contentView = glassContent(SettingsView(model: model, preferences: model.preferences))
             new.isReleasedWhenClosed = false
             new.center()
             window = new
@@ -32,20 +35,51 @@ final class SettingsWindowController {
 struct SettingsView: View {
     let model: AppModel
     @ObservedObject var preferences: Preferences
+    @State private var tab = Tab.general
+
+    private enum Tab: String, CaseIterable {
+        case general = "General"
+        case keys = "Keys"
+        case apps = "Apps"
+        case devices = "Devices"
+    }
 
     var body: some View {
-        TabView {
-            GeneralSettings(model: model, preferences: preferences)
-                .tabItem { Text("General") }
-            KeySettings(preferences: preferences)
-                .tabItem { Text("Keys") }
-            AppSettings(preferences: preferences)
-                .tabItem { Text("Apps") }
-            DeviceSettings(model: model)
-                .tabItem { Text("Devices") }
+        VStack(spacing: 16) {
+            Picker("Section", selection: $tab) {
+                ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            Group {
+                switch tab {
+                case .general: GeneralSettings(model: model, preferences: preferences)
+                case .keys: KeySettings(preferences: preferences)
+                case .apps: AppSettings(preferences: preferences)
+                case .devices: DeviceSettings(model: model)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: 420, height: 380)
-        .padding()
+        .padding(22)
+        .frame(width: 460, height: 410)
+        .tint(Theme.iris)
+    }
+}
+
+private struct Caption: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -56,18 +90,33 @@ private struct GeneralSettings: View {
     @State private var error: String?
 
     var body: some View {
-        Form {
-            Toggle("Launch at login", isOn: $launchAtLogin)
-                .onChange(of: launchAtLogin, perform: setLaunchAtLogin)
-            LabeledContent("Remote mode shortcut") {
-                KeyRecorder(title: preferences.hotKey.label) { event in
-                    guard let shortcut = Shortcut(event: event) else { return false }
-                    preferences.hotKey = shortcut
-                    model.registerHotKey()
-                    return true
+        VStack(spacing: 12) {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Launch at login")
+                    Spacer()
+                    Toggle("Launch at login", isOn: $launchAtLogin)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .onChange(of: launchAtLogin, perform: setLaunchAtLogin)
                 }
+                .frame(height: 48)
+                Divider()
+                HStack {
+                    Text("Remote mode shortcut")
+                    Spacer()
+                    KeyRecorder(title: preferences.hotKey.label) { event in
+                        guard let shortcut = Shortcut(event: event) else { return false }
+                        preferences.hotKey = shortcut
+                        model.registerHotKey()
+                        return true
+                    }
+                }
+                .frame(height: 48)
             }
+            .card()
             if let error { Text(error).foregroundStyle(.red) }
+            Caption("No account, no cloud. Everything stays on this Mac.")
         }
     }
 
@@ -90,13 +139,16 @@ private struct KeyRecorder: View {
     @State private var monitor: Any?
 
     var body: some View {
-        Button(monitor == nil ? title : "Press keys…") {
+        Button {
             guard monitor == nil else { return stop() }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                 if capture(event) { stop() }
                 return nil
             }
+        } label: {
+            KeyChip(label: monitor == nil ? title : "Press keys…")
         }
+        .buttonStyle(.plain)
         .onDisappear(perform: stop)
     }
 
@@ -110,23 +162,36 @@ private struct KeySettings: View {
     @ObservedObject var preferences: Preferences
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("Click a button, then press the Mac key to use for it.")
-            List(RemoteKey.allCases, id: \.self) { key in
-                HStack {
-                    Text(key.name)
-                    Spacer()
-                    KeyRecorder(title: assigned(key)) { event in
-                        preferences.mapping.bind(event.keyCode, to: key)
-                        return true
+        VStack(spacing: 10) {
+            Caption("Click a key, then press the Mac key to use for it.")
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(RemoteKey.allCases, id: \.self) { key in
+                        HStack(spacing: 10) {
+                            Text(key.name.replacingOccurrences(of: "-", with: " ").capitalized)
+                            Spacer()
+                            KeyRecorder(title: assigned(key)) { event in
+                                preferences.mapping.bind(event.keyCode, to: key)
+                                return true
+                            }
+                            Button("Clear") {
+                                for code in codes(key) { preferences.mapping.bind(code, to: nil) }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .disabled(codes(key).isEmpty)
+                        }
+                        .frame(height: 36)
+                        Divider()
                     }
-                    Button("Clear") {
-                        for code in codes(key) { preferences.mapping.bind(code, to: nil) }
-                    }
-                    .disabled(codes(key).isEmpty)
                 }
+                .card()
             }
-            Button("Restore defaults") { preferences.mapping = .standard }
+            HStack {
+                Button("Restore defaults") { preferences.mapping = .standard }
+                Spacer()
+            }
         }
     }
 
@@ -135,8 +200,7 @@ private struct KeySettings: View {
     }
 
     private func assigned(_ key: RemoteKey) -> String {
-        let count = codes(key).count
-        return count == 0 ? "Add" : count == 1 ? "1 key" : "\(count) keys"
+        codes(key).isEmpty ? "Add" : codes(key).map(keyLabel).joined(separator: ", ")
     }
 }
 
@@ -144,18 +208,27 @@ private struct AppSettings: View {
     @ObservedObject var preferences: Preferences
 
     var body: some View {
-        VStack(alignment: .leading) {
-            Text("A link is a URL or an Android package name.")
+        VStack(spacing: 10) {
+            Caption("A link is a URL or an Android package name. Drag to reorder.")
             List {
                 ForEach($preferences.apps) { $app in
-                    HStack {
-                        TextField("Name", text: $app.name).frame(width: 110)
-                        TextField("Link", text: $app.link)
+                    HStack(spacing: 10) {
+                        Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+                        TextField("Name", text: $app.name)
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 90)
+                        TextField("Link", text: $app.link).foregroundStyle(.secondary)
                         Button("Remove") { preferences.apps.removeAll { $0.id == app.id } }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.red)
                     }
+                    .textFieldStyle(.plain)
+                    .frame(height: 30)
                 }
                 .onMove { preferences.apps.move(fromOffsets: $0, toOffset: $1) }
             }
+            .scrollContentBackground(.hidden)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.06)))
             HStack {
                 Button("Add app") { preferences.apps.append(AppShortcut(name: "New app", link: "")) }
                 Spacer()
@@ -169,14 +242,29 @@ private struct DeviceSettings: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        List(model.list.devices) { device in
-            HStack {
-                VStack(alignment: .leading) {
-                    Text(device.name)
-                    Text(device.host).font(.callout).foregroundStyle(.secondary)
+        VStack(spacing: 10) {
+            if model.list.devices.isEmpty {
+                Caption("No TV paired yet. Pick one from the menu bar.")
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.list.devices) { device in
+                            HStack(spacing: 12) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(device.name).font(.system(size: 13, weight: .semibold))
+                                    Text(device.host).font(.system(size: 11)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if device.id == model.selected?.id { StatusLabel(model: model) }
+                                Button("Forget", role: .destructive) { model.forget(device) }
+                            }
+                            .frame(height: 56)
+                            Divider()
+                        }
+                    }
+                    .card()
                 }
-                Spacer()
-                Button("Forget") { model.forget(device) }
+                Caption("Forgetting a TV removes its key from your Keychain.")
             }
         }
     }

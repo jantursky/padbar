@@ -8,4 +8,7 @@ this project uses [Semantic Versioning](https://semver.org).
 ### Added
 - `PadbarKit`: discovery, pairing, remote session with reconnect, text input and app links.
 - Menu bar app with remote, keyboard mode, app launcher and settings.
+- Glass look for the remote, and a touch surface: swipe for arrows, click to select,
+  two-finger click for back, hold for a long press.
+- Holding a key long presses it, and the keyboard drives the TV while the popover is open.
 - `padbarctl` command line client.
