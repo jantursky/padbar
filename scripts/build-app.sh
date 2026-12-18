@@ -10,6 +10,10 @@ cp "$(swift build -c release --show-bin-path)/Padbar" "$app/Contents/MacOS/"
 cp Support/Info.plist "$app/Contents/"
 mkdir -p "$app/Contents/Resources"
 cp Support/AppIcon.icns "$app/Contents/Resources/"
-codesign --force --options runtime --entitlements Support/Padbar.entitlements \
-  --sign "${SIGN_IDENTITY:--}" "$app"
+identity="${SIGN_IDENTITY:--}"
+# Notarization needs a secure timestamp, which an ad-hoc signature cannot have.
+timestamp=--timestamp
+[ "$identity" = "-" ] && timestamp=--timestamp=none
+codesign --force --options runtime "$timestamp" --entitlements Support/Padbar.entitlements \
+  --sign "$identity" "$app"
 echo "Built $app"
