@@ -49,9 +49,11 @@ Fonts come from `@fontsource/inter-tight`, `@fontsource/inter` and
 Colours come from the Swift ecosystem: `#f05138` (dark mode `#ff6a4d`). They
 appear in the mark only; the interface accent stays iris.
 
-The mark is a white D-pad on an orange rounded square. Three arms carry an arrow,
-the right arm carries an iris bar. The menu bar glyph is the same cross in one
+The mark is a white D-pad on an orange rounded square. Three arms carry a
+pressed-in arrow, the right arm carries an iris bar in a shallow groove. The
+colour mark is three-dimensional; the menu bar glyph is the same cross in one
 colour with the arrows and bar cut out.
-The colour mark is three-dimensional (vertical gradients, a side wall and soft
-shadows); the menu bar glyph stays flat. `scripts/icons.py` writes the SVGs and
-`scripts/icons.swift` renders the app icon.
+
+`Support/AppIcon.png` is the approved artwork and the source of the app icon.
+`design/icon-shapes.svg` holds its shapes; `scripts/icons.py` turns them into the
+web SVGs and the banner mark, and `scripts/icons.swift` renders the icns.
