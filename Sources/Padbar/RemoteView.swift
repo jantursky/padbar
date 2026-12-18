@@ -136,11 +136,12 @@ struct RemoteView: View {
     }
 
     private func textKey(_ key: RemoteKey, _ title: String) -> some View {
-        HoldKey(model: model, key: key, title: title) {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        return HoldKey(model: model, key: key, title: title, highlight: shape) {
             Text(title)
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: 34)
-                .glass(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .glass(shape)
         }
     }
 
@@ -169,7 +170,7 @@ struct KeyButton: View {
     var height: CGFloat = 30
 
     var body: some View {
-        HoldKey(model: model, key: key, title: title) {
+        HoldKey(model: model, key: key, title: title, highlight: Capsule()) {
             Image(systemName: symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .frame(maxWidth: .infinity, minHeight: height)
@@ -186,7 +187,7 @@ private struct KeyGroup: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(keys, id: \.key) { item in
-                HoldKey(model: model, key: item.key, title: item.title) {
+                HoldKey(model: model, key: item.key, title: item.title, highlight: Capsule()) {
                     Image(systemName: item.symbol).frame(maxWidth: .infinity, minHeight: 38)
                 }
             }
@@ -205,7 +206,7 @@ private struct DirectionPad: View {
             arrow(.down, "chevron.down", "Down").offset(y: 76)
             arrow(.left, "chevron.left", "Left").offset(x: -76)
             arrow(.right, "chevron.right", "Right").offset(x: 76)
-            HoldKey(model: model, key: .select, title: "Select") {
+            HoldKey(model: model, key: .select, title: "Select", highlight: Circle()) {
                 Text("OK")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundStyle(.white)
@@ -218,7 +219,7 @@ private struct DirectionPad: View {
     }
 
     private func arrow(_ key: RemoteKey, _ symbol: String, _ title: String) -> some View {
-        HoldKey(model: model, key: key, title: title) {
+        HoldKey(model: model, key: key, title: title, highlight: Circle()) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .frame(width: 52, height: 52)

@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var state = RemoteState()
     @Published private(set) var pairingStep: PairingStep = .idle
     @Published var errorMessage: String?
+    /// Keys to light up in the remote, however they were pressed.
+    @Published private(set) var litKeys: Set<RemoteKey> = []
 
     let preferences = Preferences()
 
@@ -136,7 +138,21 @@ final class AppModel: ObservableObject {
     // MARK: Commands
 
     func press(_ key: RemoteKey, _ press: KeyAction = .short) {
+        light(key, press)
         enqueue { try await $0.send(key, press: press) }
+    }
+
+    private func light(_ key: RemoteKey, _ press: KeyAction) {
+        guard press != .up else {
+            litKeys.remove(key)
+            return
+        }
+        litKeys.insert(key)
+        guard press == .short else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            litKeys.remove(key)
+        }
     }
 
     func type(_ text: String) {
