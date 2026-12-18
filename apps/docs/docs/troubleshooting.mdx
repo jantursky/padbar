@@ -1,0 +1,45 @@
+---
+title: Troubleshooting
+description: What to try when a TV is not found, pairing fails or macOS asks for access.
+sidebar:
+  order: 6
+---
+
+## No TV is found
+
+- On macOS 15 and later, open **System Settings → Privacy & Security → Local Network** and allow Padbar. For `padbarctl`, allow the terminal app you run it from.
+- Put the Mac and the TV on the same network. Guest networks, VPNs and separate VLANs often block Bonjour.
+- Turn the TV on.
+- Pair by IP address instead. The TV shows its address in its network settings.
+
+## Pairing never shows a code
+
+Update **Android TV Remote Service** on the TV to version 5 or newer.
+
+## Pairing keeps failing
+
+Clear the service's storage on the TV:
+
+**Settings → Apps → Show system apps → Android TV Remote Service → Storage → Clear data**
+
+Menu names differ a little between TVs. Clearing the data also removes other remotes paired through the service, so you may have to pair a phone again.
+
+## macOS asks for Keychain access after a rebuild
+
+The build script signs ad hoc by default, and that signature changes with every build. macOS then treats the new build as a different program. Choose **Always Allow**, or build with a fixed `SIGN_IDENTITY` (see [getting started](/getting-started#build-and-open)). `padbarctl` can trigger the same question after it is rebuilt.
+
+## The app and the command line pair separately
+
+The app runs in the macOS sandbox, so its list of TVs lives in its own container. `padbarctl` does not see it. Pair each one once. Forgetting a TV in one does not affect the other.
+
+## The status stays Offline
+
+Padbar retries on its own. Check that the TV is on the network. For a TV paired by IP address, check that the address has not changed. If the window offers **Pair again**, use it.
+
+## Volume shows no number
+
+The TV reports no volume range, which is common when volume goes over HDMI-CEC. The buttons still send volume keys.
+
+## The remote mode shortcut does nothing
+
+Another app may own the shortcut. Choose a different one under **Settings → General**.

@@ -1,0 +1,100 @@
+// Message layout follows tronikos/androidtvremote2 (Apache License 2.0),
+// which in turn follows louis49/androidtv-remote. See NOTICE.
+// Only the messages Padbar uses are declared; unknown fields are ignored.
+syntax = "proto3";
+
+package padbar.remote;
+
+message DeviceInfo {
+  string model = 1;
+  string vendor = 2;
+  int32 unknown1 = 3;
+  string unknown2 = 4;
+  string package_name = 5;
+  string app_version = 6;
+}
+
+message Configure {
+  int32 code1 = 1;
+  DeviceInfo device_info = 2;
+}
+
+message SetActive { int32 active = 1; }
+message Error { bool value = 1; }
+message PingRequest { int32 val1 = 1; int32 val2 = 2; }
+message PingResponse { int32 val1 = 1; }
+
+enum Direction {
+  UNKNOWN_DIRECTION = 0;
+  START_LONG = 1;
+  END_LONG = 2;
+  SHORT = 3;
+}
+
+message KeyInject {
+  int32 key_code = 1;
+  Direction direction = 2;
+}
+
+message AppInfo {
+  int32 counter = 1;
+  string label = 10;
+  string app_package = 12;
+}
+
+message TextFieldStatus {
+  int32 counter_field = 1;
+  string value = 2;
+  int32 start = 3;
+  int32 end = 4;
+  string label = 6;
+}
+
+message ImeKeyInject {
+  AppInfo app_info = 1;
+  TextFieldStatus text_field_status = 2;
+}
+
+message ImeObject {
+  int32 start = 1;
+  int32 end = 2;
+  string value = 3;
+}
+
+message EditInfo {
+  int32 insert = 1;
+  ImeObject text_field_status = 2;
+}
+
+message ImeBatchEdit {
+  int32 ime_counter = 1;
+  int32 field_counter = 2;
+  repeated EditInfo edit_info = 3;
+}
+
+message ImeShowRequest { TextFieldStatus text_field_status = 2; }
+message Start { bool started = 1; }
+
+message SetVolumeLevel {
+  string player_model = 3;
+  uint32 volume_max = 6;
+  uint32 volume_level = 7;
+  bool volume_muted = 8;
+}
+
+message AppLinkLaunchRequest { string app_link = 1; }
+
+message RemoteMessage {
+  Configure configure = 1;
+  SetActive set_active = 2;
+  Error error = 3;
+  PingRequest ping_request = 8;
+  PingResponse ping_response = 9;
+  KeyInject key_inject = 10;
+  ImeKeyInject ime_key_inject = 20;
+  ImeBatchEdit ime_batch_edit = 21;
+  ImeShowRequest ime_show_request = 22;
+  Start start = 40;
+  SetVolumeLevel set_volume_level = 50;
+  AppLinkLaunchRequest app_link_launch_request = 90;
+}

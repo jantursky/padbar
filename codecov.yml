@@ -1,0 +1,14 @@
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: 90%
+ignore:
+  - "Sources/Padbar"
+  - "Sources/padbarctl"
+  - "Sources/PadbarKit/Proto"
+  - "Tests"

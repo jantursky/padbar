@@ -1,0 +1,91 @@
+---
+// The dark hero from design/DESIGN.md. It looks the same in light and dark mode.
+---
+
+<section class="padbar-hero not-prose">
+  <div class="padbar-hero-inner">
+    <p class="eyebrow">Open source · macOS 13 and later</p>
+    <h1>An Android TV remote in your Mac menu bar</h1>
+    <p class="lead">
+      Padbar controls Android TV and Google TV over your local network. No developer mode, ADB,
+      account or cloud service.
+    </p>
+    <p class="actions">
+      <a class="primary" href="/getting-started">Build from source</a>
+      <a href="https://github.com/jantursky/padbar">GitHub</a>
+    </p>
+  </div>
+</section>
+
+<style>
+  .padbar-hero {
+    background: linear-gradient(
+      180deg,
+      #ffffff 0%,
+      #80bfef 14%,
+      #1046e9 34%,
+      #061db6 62%,
+      #0f071d 100%
+    );
+    color: #ffffff;
+    text-align: center;
+    padding: 14rem 1.5rem 6rem;
+    /* Full bleed: undo the padding of the page's <main>. */
+    margin: -1.5rem calc(50% - 50vw) 0;
+  }
+  :global(main:has(.padbar-hero)) {
+    overflow-x: clip;
+  }
+  .padbar-hero-inner {
+    max-width: 52rem;
+    margin: 0 auto;
+  }
+  .eyebrow {
+    font-family: var(--blume-font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 0 0 1rem;
+  }
+  h1 {
+    font-family: var(--blume-font-display);
+    font-size: clamp(2.25rem, 6vw, 4.625rem);
+    line-height: 1.05;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    margin: 0 0 1.5rem;
+  }
+  .lead {
+    font-size: 1.125rem;
+    line-height: 1.6;
+    max-width: 36rem;
+    margin: 0 auto 2rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin: 0;
+  }
+  .actions a {
+    border: 1px solid #ffffff;
+    border-radius: 999px;
+    padding: 0.625rem 1.25rem;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: #ffffff;
+    text-decoration: none;
+  }
+  .actions a.primary {
+    background: #0036ff;
+    border-color: #0036ff;
+  }
+  .actions a:hover {
+    opacity: 0.85;
+  }
+  .actions a:focus-visible {
+    outline: 2px solid #41adff;
+    outline-offset: 2px;
+  }
+</style>

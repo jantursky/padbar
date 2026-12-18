@@ -1,0 +1,45 @@
+---
+title: Remote mode
+description: Drive the TV from the Mac keyboard, and change which key does what.
+sidebar:
+  order: 3
+---
+
+Remote mode opens a small floating window that takes the keyboard and sends mapped keys to the TV.
+
+## Start and stop
+
+- Press **⌃⌥R** from any app, or click **Keyboard** in the Padbar window.
+- Press the shortcut again, or close the window, to leave. Padbar returns you to the app you were in.
+
+Keys reach the TV only while the remote mode window is the active one. Holding a key holds the button on the TV until you let go. Key combinations with Command or Control are not sent to the TV.
+
+## Keyboard mapping
+
+| Mac key | TV button |
+| --- | --- |
+| Arrow keys | Up, down, left, right |
+| Return, keypad Enter | Select |
+| Esc, Delete | Back |
+| Space | Play or pause |
+| `=` / `+`, keypad `+` | Volume up |
+| `-`, keypad `-` | Volume down |
+| M | Mute |
+| H | Home |
+| O | Menu |
+| `,` | Rewind |
+| `.` | Fast forward |
+
+The mapping follows the physical position of a key, not the character your keyboard layout prints on it. The letters above are their positions on a US keyboard.
+
+## Change the mapping
+
+Open **Settings → Keys**. Each TV button is listed by the same name the [command line](/command-line#key-names) uses, with the number of Mac keys assigned to it.
+
+- To assign a key, click the button beside the name (**Add**, **1 key** or a count), then press the Mac key. A Mac key sends one TV button, so assigning it again moves it.
+- **Clear** removes every key from that TV button.
+- **Restore defaults** brings back the table above.
+
+## Change the shortcut
+
+Under **Settings → General**, click the current shortcut and press the new one. It has to include Command, Control or Option. If another app already uses it, Padbar says so.

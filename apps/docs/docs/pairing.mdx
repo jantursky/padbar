@@ -1,0 +1,46 @@
+---
+title: Pairing
+description: Pair Padbar with a TV using the code the TV shows.
+sidebar:
+  order: 2
+---
+
+Pairing is done once per TV. The app and `padbarctl` [pair separately](/troubleshooting#the-app-and-the-command-line-pair-separately).
+
+## Pair from the app
+
+<Steps>
+  <Step title="Turn the TV on">
+    Then open Padbar from the menu bar.
+  </Step>
+  <Step title="Pick the TV">
+    With no TV paired yet, the TVs found on the network are listed under **Choose your TV**. Click yours, or type its IP address and click **Pair**.
+  </Step>
+  <Step title="Type the code">
+    The TV shows a code of six characters (digits and the letters A to F). Type it into Padbar and click **Pair**.
+  </Step>
+</Steps>
+
+When pairing succeeds, the status changes to **Online**.
+
+A code with a typing mistake is usually caught before anything is sent, and you can type it again. If the TV itself rejects the code, or the next try fails because the connection closed, click **Cancel** and start over to get a new code.
+
+## More than one TV
+
+Open the TV menu at the top of the window. Paired TVs are listed first, followed by **Pair with …** entries for TVs found on the network that are not paired yet. The last TV you choose stays selected.
+
+## Addresses
+
+A TV paired from the list is saved under its network name, and Padbar updates the address when the TV gets a new one. A TV paired by IP address is saved under that address and is not followed. If its address changes, pair again or give the TV a fixed address in your router.
+
+## Pair again
+
+If the TV no longer recognises the Mac, or its certificate has changed, the window shows the reason and a **Pair again** button.
+
+## Forget a TV
+
+Go to **Settings → Devices** and click **Forget**. This removes the TV from the list and deletes its certificate from your Keychain.
+
+## What is stored
+
+For each TV, Padbar creates its own certificate and private key, and keeps them in your login Keychain together with a fingerprint of the TV's public key. Later connections are refused if the TV presents a different key. The list of TVs (name and address) is a JSON file in Application Support.

@@ -1,0 +1,30 @@
+/* Tokens from design/DESIGN.md. */
+:root {
+  --blume-foreground: #141414;
+  --blume-muted: #f5f8ff;
+  --blume-muted-foreground: #656565;
+  --blume-border: #e5e7eb;
+  --blume-radius: 0.875rem;
+  --blume-content-width: 46rem;
+  --padbar-link: #0036ff;
+}
+
+:root[data-theme="dark"] {
+  --blume-foreground: #f4f4f6;
+  --blume-muted: #0f1024;
+  --blume-muted-foreground: #a5a6b5;
+  --blume-border: #26283f;
+  --padbar-link: #41adff;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.prose a:not([class]) {
+  color: var(--padbar-link);
+}

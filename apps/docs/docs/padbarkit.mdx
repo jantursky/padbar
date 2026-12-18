@@ -1,0 +1,194 @@
+---
+title: PadbarKit
+description: Find, pair with and control an Android TV from your own Swift code.
+sidebar:
+  order: 5
+---
+
+PadbarKit is the Swift package behind the app and the command line client. It needs macOS 13 or later and a Swift 6.2 toolchain.
+
+## Add the package
+
+No version has been tagged yet, so depend on the `main` branch.
+
+```swift title="Package.swift"
+dependencies: [
+    .package(url: "https://github.com/jantursky/padbar.git", branch: "main"),
+],
+targets: [
+    .executableTarget(
+        name: "MyApp",
+        dependencies: [.product(name: "PadbarKit", package: "padbar")]
+    ),
+]
+```
+
+An app bundle needs `NSLocalNetworkUsageDescription` and `NSBonjourServices` (with `_androidtvremote2._tcp`) in its `Info.plist`. A sandboxed app also needs the `com.apple.security.network.client` entitlement.
+
+## Find a TV
+
+`Discovery.browse()` yields the full list of visible TVs every time it changes, and keeps running until you stop listening. `resolveHost(_:timeout:)` returns the IPv4 address of one of them.
+
+```swift
+import PadbarKit
+
+func firstTV() async throws -> (name: String, host: String)? {
+    for try await tvs in Discovery.browse() {
+        guard let tv = tvs.first else { continue }
+        return (tv.name, try await Discovery.resolveHost(tv))
+    }
+    return nil
+}
+```
+
+This waits for as long as no TV appears. Cancel the task to give up.
+
+## Pair
+
+`PairingSession.start` makes the TV show a code. `finish(code:)` sends it and returns a `Pairing`.
+
+```swift
+import PadbarKit
+
+func pair(host: String, readCode: () -> String) async throws -> Pairing {
+    let identity = try ClientIdentity.generate(commonName: "My app")
+    let session = try await PairingSession.start(
+        host: host,
+        identity: identity,
+        clientName: "My app"
+    )
+    while true {
+        do {
+            return try await session.finish(code: readCode())
+        } catch PadbarError.wrongCode {
+            print("That code does not match. Try again.")
+        } catch {
+            session.cancel()
+            throw error
+        }
+    }
+}
+```
+
+A mistyped code fails the local check and throws `wrongCode` with the session still open, so you can try again. If the TV itself refuses the code, `finish` throws `pairingRejected` and the session is closed. Call `cancel()` to abandon a session.
+
+## Keep the pairing
+
+`KeychainIdentityStore` saves one Keychain item per device id. `DeviceList` and `DeviceStore` keep names and addresses in a JSON file. Pass your own `service` and `url`, or you share the defaults with Padbar's.
+
+```swift
+import Foundation
+import PadbarKit
+
+let identities = KeychainIdentityStore(service: "com.example.myapp.pairing")
+let devices = DeviceStore(
+    url: URL.applicationSupportDirectory.appending(path: "MyApp/devices.json")
+)
+
+func remember(_ pairing: Pairing, name: String, host: String) throws {
+    var list = try devices.load()
+    let device = list.upsert(name: name, host: host)
+    list.selectedID = device.id
+    try identities.save(pairing, for: device.id)
+    try devices.save(list)
+}
+
+func storedRemote() throws -> RemoteClient? {
+    guard let device = try devices.load().selected,
+          let pairing = try identities.pairing(for: device.id)
+    else { return nil }
+    return RemoteClient(host: device.host, pairing: pairing)
+}
+```
+
+`IdentityStore` is a protocol, so you can store pairings elsewhere. `MemoryIdentityStore` keeps them only while the process runs.
+
+## Control the TV
+
+`RemoteClient` is an actor. `waitUntilConnected(timeout:)` starts the connection and returns when the TV accepts commands.
+
+```swift
+import PadbarKit
+
+func demo(_ remote: RemoteClient) async throws {
+    try await remote.waitUntilConnected()
+
+    try await remote.send(.home)
+
+    // Hold a key: one `down`, then one `up`.
+    try await remote.send(.select, press: .down)
+    try await Task.sleep(for: .seconds(1))
+    try await remote.send(.select, press: .up)
+
+    try await remote.sendText("hello")
+    try await remote.open(link: "https://www.youtube.com")
+    try await remote.open(link: AppShortcut.url(for: "org.xbmc.kodi"))
+
+    await remote.disconnect()
+}
+```
+
+`send`, `sendText` and `open` throw `PadbarError.notConnected` when there is no live session. They return once the message has been handed to the network, without a reply from the TV. A short-lived program should wait a moment before it disconnects or exits.
+
+## Follow status and state
+
+`events()` yields the current status and state first, then every change.
+
+```swift
+import PadbarKit
+
+func watch(_ remote: RemoteClient) async {
+    await remote.connect()
+    for await event in await remote.events() {
+        switch event {
+        case .status(.connected):
+            print("connected")
+        case .status(.failed(let error)):
+            print(error.localizedDescription)
+        case .status(.connecting), .status(.disconnected):
+            break
+        case .state(let state):
+            print(state.model ?? "-", state.isOn ?? false, state.currentApp ?? "-")
+            if let volume = state.volume {
+                print("\(volume.level)/\(volume.maximum)", volume.muted)
+            }
+        }
+    }
+}
+```
+
+The same values are available at any time as `await remote.status` and `await remote.state`. Fields of `RemoteState` are `nil` until the TV reports them.
+
+## Reconnecting
+
+After `connect()`, the client retries a lost connection with a growing delay, from half a second up to 30 seconds by default (`Backoff`). It treats 16 seconds of silence as a dead link (`idleTimeout`). `reconnect()` drops the link and retries at once.
+
+It stops retrying on `notPaired` and `certificateChanged`, because only pairing again can fix those.
+
+A timeout in `waitUntilConnected` does not affect the streams you got from `events()`.
+
+## Errors
+
+The errors PadbarKit raises itself are `PadbarError` values. Errors from the file system or JSON decoding pass through unchanged.
+
+| Case | Meaning |
+| --- | --- |
+| `unreachable(String)` | The TV could not be reached |
+| `notPaired` | The TV does not accept this client. Also reported for other TLS failures |
+| `certificateChanged` | The TV's key differs from the one seen at pairing |
+| `wrongCode` | The code does not match |
+| `pairingRejected` | The TV refused a pairing step |
+| `timedOut` | No answer in time |
+| `connectionClosed` | The TV closed the connection |
+| `notConnected` | A command was sent without a session |
+| `malformedMessage` | The TV sent data that could not be read |
+| `security(String)` | A certificate, key or Keychain operation failed |
+
+## Other types
+
+| Type | Purpose |
+| --- | --- |
+| `RemoteKey` | The keys you can send. `name` and `init?(name:)` convert to names such as `volume-up` |
+| `KeyMapping` | Maps macOS virtual key codes to `RemoteKey`. `.standard` is the app's default; `key(for:)` and `bind(_:to:)` read and change it |
+| `AppShortcut` | A named link or package. `url` is what to pass to `open(link:)`; `defaults` is the app's starting grid |
+| `Device`, `DeviceList` | Saved TVs. `device(matching:)` finds one by id, address or name |

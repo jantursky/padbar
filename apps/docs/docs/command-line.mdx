@@ -1,0 +1,57 @@
+---
+title: Command line
+description: Control the TV from a terminal with padbarctl.
+sidebar:
+  order: 4
+---
+
+`padbarctl` is part of the same package. Run it from the repository with `swift run`, or build it once.
+
+```sh
+swift build -c release --product padbarctl
+.build/release/padbarctl --help
+```
+
+The examples below write `padbarctl`. Use `swift run padbarctl` or the path above unless you have put the binary on your `PATH`.
+
+## First run
+
+```sh
+padbarctl discover
+padbarctl pair SHIELD
+```
+
+`pair` takes a name printed by `discover` or an IP address. It waits for you to type the code from the TV, then makes that TV the default.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `discover [--seconds <n>]` | Lists TVs and their addresses. Searches for 3 seconds by default. |
+| `pair <tv>` | Pairs with a TV by name or IP address. |
+| `devices` | Lists paired TVs. `*` marks the default. |
+| `key <keys>... [--long]` | Presses keys in order. `--long` holds each for one second. |
+| `text <text>` | Types into the focused field on the TV. |
+| `open <link>` | Opens a URL or a package name. |
+| `status` | Prints model, power, volume (if reported) and the current app. |
+| `forget` | Removes a paired TV and its certificate. |
+
+`key`, `text`, `open`, `status` and `forget` act on the default TV. Choose another with `-d` or `--device`, giving its name, address or id.
+
+```sh
+padbarctl key home down select
+padbarctl key select --long
+padbarctl text "hello"
+padbarctl open org.xbmc.kodi
+padbarctl open https://www.youtube.com
+padbarctl status -d SHIELD
+padbarctl forget -d SHIELD
+```
+
+Without `-d`, `forget` removes the default TV.
+
+## Key names
+
+`home`, `back`, `up`, `down`, `left`, `right`, `select`, `volume-up`, `volume-down`, `power`, `enter`, `delete`, `menu`, `search`, `play-pause`, `stop`, `next`, `previous`, `rewind`, `fast-forward`, `mute`, `settings`, `sleep`, `wake-up`, `all-apps`
+
+These are Android key codes. Whether a TV or app reacts to a given one is up to the TV.

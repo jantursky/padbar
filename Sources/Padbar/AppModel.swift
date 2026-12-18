@@ -1,0 +1,245 @@
+import AppKit
+import PadbarKit
+import SwiftUI
+
+@MainActor
+final class AppModel: ObservableObject {
+    enum PairingStep: Equatable {
+        case idle
+        case connecting(String)
+        case enterCode(String)
+    }
+
+    @Published private(set) var list = DeviceList()
+    @Published private(set) var discovered: [DiscoveredTV] = []
+    @Published private(set) var status: ConnectionStatus = .disconnected
+    @Published private(set) var state = RemoteState()
+    @Published private(set) var pairingStep: PairingStep = .idle
+    @Published var errorMessage: String?
+
+    let preferences = Preferences()
+
+    private let store = DeviceStore()
+    private let identities: IdentityStore = KeychainIdentityStore()
+    private var client: RemoteClient?
+    private var observation: Task<Void, Never>?
+    private var pairing: (session: PairingSession, name: String, host: String)?
+    private lazy var remoteMode = RemoteModeController(model: self)
+    private lazy var settings = SettingsWindowController(model: self)
+    private var hotKey: HotKey?
+    /// Commands are chained so that a key's release never overtakes its press.
+    private var queue: Task<Void, Never>?
+
+    var selected: Device? { list.selected }
+
+    /// Discovered TVs that are not saved yet.
+    var unpaired: [DiscoveredTV] {
+        discovered.filter { tv in !list.devices.contains { $0.name == tv.name } }
+    }
+
+    func start() {
+        perform { self.list = try self.store.load() }
+        registerHotKey()
+        browse()
+        connect()
+
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.disconnect() }
+        }
+        center.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.connect() }
+        }
+    }
+
+    // MARK: Devices
+
+    func select(_ device: Device) {
+        list.selectedID = device.id
+        save()
+        connect()
+    }
+
+    func forget(_ device: Device) {
+        perform { try self.identities.removePairing(for: device.id) }
+        list.remove(id: device.id)
+        save()
+        connect()
+    }
+
+    private func save() {
+        perform { try self.store.save(self.list) }
+    }
+
+    private func browse() {
+        Task {
+            do {
+                for try await found in Discovery.browse() {
+                    discovered = found
+                    await followAddressChanges(found)
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func followAddressChanges(_ found: [DiscoveredTV]) async {
+        for tv in found {
+            guard let device = list.devices.first(where: { $0.name == tv.name }),
+                let host = try? await Discovery.resolveHost(tv),
+                host != device.host
+            else { continue }
+            list.upsert(name: tv.name, host: host)
+            save()
+            if device.id == selected?.id { connect() }
+        }
+    }
+
+    // MARK: Connection
+
+    func connect() {
+        disconnect()
+        guard let device = selected else { return }
+        do {
+            guard let stored = try identities.pairing(for: device.id) else {
+                status = .failed(.notPaired)
+                return
+            }
+            let client = RemoteClient(host: device.host, pairing: stored)
+            self.client = client
+            observation = Task {
+                await client.connect()
+                for await event in await client.events() {
+                    if Task.isCancelled { return }
+                    switch event {
+                    case .status(let new): status = new
+                    case .state(let new): state = new
+                    }
+                }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func disconnect() {
+        observation?.cancel()
+        if let old = client {
+            Task { await old.disconnect() }
+        }
+        client = nil
+        status = .disconnected
+        state = RemoteState()
+    }
+
+    // MARK: Commands
+
+    func press(_ key: RemoteKey, _ press: KeyAction = .short) {
+        enqueue { try await $0.send(key, press: press) }
+    }
+
+    func type(_ text: String) {
+        enqueue { try await $0.sendText(text) }
+    }
+
+    func launch(_ app: AppShortcut) {
+        enqueue { try await $0.open(link: app.url) }
+    }
+
+    private func enqueue(_ command: @escaping @Sendable (RemoteClient) async throws -> Void) {
+        guard let client else { return }
+        let previous = queue
+        queue = Task {
+            await previous?.value
+            do {
+                try await command(client)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    // MARK: Pairing
+
+    func pair(with tv: DiscoveredTV) {
+        beginPairing(name: tv.name) { try await Discovery.resolveHost(tv) }
+    }
+
+    func pair(address: String) {
+        let address = address.trimmingCharacters(in: .whitespaces)
+        guard !address.isEmpty else { return }
+        beginPairing(name: address) { address }
+    }
+
+    func repair(_ device: Device) {
+        beginPairing(name: device.name) { device.host }
+    }
+
+    private func beginPairing(name: String, host: @escaping @Sendable () async throws -> String) {
+        errorMessage = nil
+        pairingStep = .connecting(name)
+        Task {
+            do {
+                let host = try await host()
+                let identity = try ClientIdentity.generate(commonName: "Padbar")
+                let session = try await PairingSession.start(host: host, identity: identity, clientName: "Padbar")
+                guard pairingStep == .connecting(name) else { return session.cancel() }
+                pairing = (session, name, host)
+                pairingStep = .enterCode(name)
+            } catch {
+                errorMessage = error.localizedDescription
+                pairingStep = .idle
+            }
+        }
+    }
+
+    func submit(code: String) {
+        guard let pairing else { return }
+        errorMessage = nil
+        Task {
+            do {
+                let result = try await pairing.session.finish(code: code)
+                let device = list.upsert(name: pairing.name, host: pairing.host)
+                try identities.save(result, for: device.id)
+                list.selectedID = device.id
+                save()
+                cancelPairing()
+                connect()
+            } catch PadbarError.wrongCode {
+                errorMessage = PadbarError.wrongCode.localizedDescription
+            } catch {
+                errorMessage = error.localizedDescription
+                cancelPairing()
+            }
+        }
+    }
+
+    func cancelPairing() {
+        pairing?.session.cancel()
+        pairing = nil
+        pairingStep = .idle
+    }
+
+    // MARK: Windows and hot key
+
+    func registerHotKey() {
+        hotKey = nil
+        hotKey = HotKey(preferences.hotKey) { [weak self] in self?.remoteMode.toggle() }
+        if hotKey == nil {
+            errorMessage = "The remote mode shortcut is already taken by another app."
+        }
+    }
+
+    func showRemoteMode() { remoteMode.show() }
+
+    func showSettings() { settings.show() }
+
+    private func perform(_ work: () throws -> Void) {
+        do {
+            try work()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}

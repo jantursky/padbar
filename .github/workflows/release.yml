@@ -1,0 +1,23 @@
+# Creates a GitHub release for a version tag. SwiftPM takes the package from the
+# tag itself. The attached app is signed ad-hoc and is not notarized.
+name: Release
+on:
+  push:
+    tags: ["[0-9]*.[0-9]*.[0-9]*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the tag matches the app version
+        run: test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Support/Info.plist)" = "$GITHUB_REF_NAME"
+      - run: sh scripts/coverage.sh
+      - run: sh scripts/build-app.sh
+      - run: ditto -c -k --keepParent build/Padbar.app "Padbar-$GITHUB_REF_NAME.zip"
+      - name: Release notes from the changelog
+        run: awk -v v="$GITHUB_REF_NAME" '/^## \[/{on=index($0,"["v"]")>0;next} on' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" "Padbar-$GITHUB_REF_NAME.zip" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

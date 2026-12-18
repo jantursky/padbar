@@ -1,0 +1,15 @@
+Padbar
+Copyright 2026 Jan Tursky
+
+The files in Protos/ and the Swift code generated from them describe message
+formats taken from these Apache License 2.0 projects, trimmed and renamed:
+
+- google-tv-pairing-protocol, Copyright 2009 Google Inc.
+  https://android.googlesource.com/platform/external/google-tv-pairing-protocol
+- androidtvremote2, by tronikos, which builds on louis49/androidtv-remote
+  https://github.com/tronikos/androidtvremote2
+
+The Apache License 2.0 is available at https://www.apache.org/licenses/LICENSE-2.0
+
+Padbar is not affiliated with or endorsed by Google or NVIDIA. Android TV,
+Google TV and SHIELD are trademarks of their owners.

@@ -1,0 +1,15 @@
+---
+// The home page has no prose column of its own, because the hero is full width.
+---
+
+<div class="prose padbar-home">
+  <slot />
+</div>
+
+<style>
+  .padbar-home {
+    max-width: var(--blume-content-width);
+    margin: 0 auto;
+    padding: 4rem 1.5rem;
+  }
+</style>

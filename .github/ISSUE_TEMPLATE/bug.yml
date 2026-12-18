@@ -1,0 +1,13 @@
+name: Bug
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    attributes: { label: TV model and Android version }
+    validations: { required: true }
+  - type: input
+    attributes: { label: macOS and Padbar version }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What happened and what you expected }
+    validations: { required: true }

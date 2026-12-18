@@ -1,0 +1,7 @@
+node_modules/
+.blume/
+dist/
+.vercel/
+.env.local
+# Lists optional peer packages of blume by vendor name, so it is not tracked.
+package-lock.json

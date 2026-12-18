@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+build/
+*.xcodeproj
+DerivedData/
+node_modules/
+.blume/
+dist/
+coverage/
+.DS_Store

@@ -1,0 +1,57 @@
+---
+title: Padbar
+description: An open-source macOS menu bar remote for Android TV and Google TV, with a Swift package and a command line client.
+mode: custom
+seo:
+  title: "Padbar: Android TV remote for the Mac menu bar"
+---
+
+<Hero />
+
+<HomeBody>
+
+Padbar is three things in one repository:
+
+- **Padbar**, a menu bar app for macOS 13 and later.
+- **PadbarKit**, the Swift package the app is built on.
+- **padbarctl**, a command line client.
+
+All three speak the Android TV Remote protocol (version 2) to the Android TV Remote Service on the TV, over your local network.
+
+## What the app does
+
+- Finds TVs with Bonjour, or takes an IP address. You pair once with the code on the TV screen.
+- Sends D-pad, Select, Back, Home, Menu, Apps, rewind, play or pause, fast forward, volume and power.
+- Lets you drive the TV from the keyboard in [remote mode](/remote-mode).
+- Types text from the Mac into the focused field on the TV.
+- Launches apps by link or package name from a grid you can edit.
+- Shows whether the TV is online, asleep or offline, and reconnects when the Mac wakes.
+
+Only an NVIDIA SHIELD Android TV has been tried, and not every feature on it. See [supported devices](/supported-devices) for what has been verified.
+
+## Not included
+
+Media key forwarding, trackpad or mouse mode, ADB features, the SHIELD remote finder, a notarized download and a Homebrew cask do not exist.
+
+## Start here
+
+<CardGroup cols={2}>
+  <Card title="Getting started" href="/getting-started">
+    Build the app from source.
+  </Card>
+  <Card title="Pairing" href="/pairing">
+    Connect the app to your TV.
+  </Card>
+  <Card title="Command line" href="/command-line">
+    Control the TV with padbarctl.
+  </Card>
+  <Card title="PadbarKit" href="/padbarkit">
+    Use the package in your own app.
+  </Card>
+</CardGroup>
+
+Also see the [protocol notes](/protocol) and the [changelog](/changelog).
+
+Padbar is MIT licensed. It is not affiliated with or endorsed by Google or NVIDIA. Android TV, Google TV and SHIELD are trademarks of their owners.
+
+</HomeBody>

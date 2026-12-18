@@ -1,0 +1,21 @@
+{
+  "name": "padbar-docs",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "dev": "npm run sync && blume dev",
+    "build": "npm run sync && blume build",
+    "preview": "blume preview",
+    "validate": "blume validate"
+  },
+  "dependencies": {
+    "@fontsource/geist-mono": "^5",
+    "@fontsource/inter": "^5",
+    "@fontsource/inter-tight": "^5",
+    "blume": "2.3.1"
+  }
+}

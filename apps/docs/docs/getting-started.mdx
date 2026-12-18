@@ -1,0 +1,76 @@
+---
+title: Getting started
+description: Build Padbar from source and open it.
+sidebar:
+  order: 1
+---
+
+There is no released download yet, so you build the app yourself.
+
+## Requirements
+
+- A Mac with macOS 13 or later to run the app.
+- Xcode 26 or later (Swift 6.2) to build it. The package's dependencies require that toolchain.
+- An Android TV or Google TV on the same network, with **Android TV Remote Service** version 5 or newer.
+
+## Build and open
+
+<Steps>
+  <Step title="Get the source">
+    ```sh
+    git clone https://github.com/jantursky/padbar.git
+    cd padbar
+    ```
+  </Step>
+  <Step title="Build the app">
+    ```sh
+    sh scripts/build-app.sh
+    ```
+
+    The script makes a release build and writes `build/Padbar.app`, replacing any earlier one. The app is signed ad hoc and runs in the macOS sandbox. To sign with your own identity, set `SIGN_IDENTITY`.
+
+    ```sh
+    SIGN_IDENTITY="Apple Development: Your Name (TEAMID)" sh scripts/build-app.sh
+    ```
+  </Step>
+  <Step title="Open it">
+    ```sh
+    open build/Padbar.app
+    ```
+
+    Padbar appears in the menu bar. It has no Dock icon.
+  </Step>
+  <Step title="Allow local network access">
+    If macOS asks whether Padbar may find devices on your local network, allow it. Without this no TV shows up.
+  </Step>
+</Steps>
+
+Next, [pair the app with your TV](/pairing).
+
+## The window
+
+| Part | What is there |
+| --- | --- |
+| Top | The TV menu, the connection status and the power button |
+| Middle | D-pad and Select, then Back, Home, Menu, Apps, then rewind, play or pause, fast forward, then volume down, mute, volume up |
+| Below, when connected | The app grid and the **Type on the TV** field |
+| Bottom | **Keyboard** ([remote mode](/remote-mode)), **Settings**, **Quit** |
+
+The status reads **Online**, **Asleep**, **Connecting** or **Offline**. The volume level is shown next to the volume buttons when the TV reports one.
+
+### Typing text
+
+Select a text field on the TV, type into **Type on the TV** and press Return or **Send**. The text is inserted at the cursor.
+
+### Apps
+
+The grid starts with YouTube, Netflix, Disney+, Plex, Kodi and GeForce NOW. Edit it under **Settings → Apps**, where you can add, remove, reorder and restore the defaults. An entry's link is either a URL (anything containing `:`) or an Android package name, which Padbar opens as `market://launch?id=<package>`. What happens then depends on the TV and on whether the app is installed.
+
+### Settings
+
+| Tab | Contents |
+| --- | --- |
+| General | Launch at login, and the remote mode shortcut |
+| Keys | The [keyboard mapping](/remote-mode#keyboard-mapping) |
+| Apps | The app grid |
+| Devices | Paired TVs, with **Forget** |
