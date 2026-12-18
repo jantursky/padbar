@@ -23,7 +23,13 @@ local network. No developer mode, ADB, account or cloud service.
 - Shows whether the TV is online, asleep or offline, and reconnects after sleep.
 
 Not there yet: media key forwarding, pointer (mouse) control, the ADB extras and the
-SHIELD-only features, and a notarized download.
+SHIELD-only features.
+
+## Download
+
+Get the notarized app for Apple Silicon Macs from the
+[latest release](https://github.com/jantursky/padbar/releases/latest), unzip it
+and move Padbar to Applications. It needs macOS 13 or later.
 
 ## Build and run
 

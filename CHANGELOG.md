@@ -5,6 +5,8 @@ this project uses [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-18
+
 ### Added
 - `PadbarKit`: discovery, pairing, remote session with reconnect, text input and app links.
 - Volume and mute can go straight to a Samsung TV on the network (Settings, General).
