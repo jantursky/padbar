@@ -7,6 +7,9 @@ struct RemoteView: View {
 
     var body: some View {
         VStack(spacing: 12) {
+            Text("Padbar")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
             if !pairing { header }
             if let message = model.errorMessage, !pairing {
                 Text(message)
@@ -25,6 +28,7 @@ struct RemoteView: View {
         .frame(width: 344)
         .tint(Theme.iris)
         .background(PopoverKeys(model: model))
+        .fitsWindowHeight()
     }
 
     private var pairing: Bool { model.pairingStep != .idle || model.selected == nil }
