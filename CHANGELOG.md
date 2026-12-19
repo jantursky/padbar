@@ -5,6 +5,14 @@ this project uses [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-19
+
+### Changed
+- The popover shows the app name at the top.
+
+### Fixed
+- The popover no longer keeps empty space above and below a shorter screen, such as the one for a sleeping TV.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
