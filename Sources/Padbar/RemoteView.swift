@@ -74,9 +74,23 @@ struct RemoteView: View {
             }
         case .disconnected, .failed:
             Notice(symbol: "wifi.slash", title: "\(name) is offline", detail: "Padbar keeps trying to reconnect") {
-                Text("Same network? Is Local Network access allowed?")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
+                VStack(spacing: 8) {
+                    if model.selected?.mac != nil {
+                        Button {
+                            model.wakeSelected()
+                        } label: {
+                            Label("Wake on LAN", systemImage: "power").padding(.horizontal, 22).frame(height: 34)
+                        }
+                        .buttonStyle(.glassPrimary)
+                    } else {
+                        Text("Add the TV's MAC address in Settings to wake it from here.")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("Same network? Is Local Network access allowed?")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

@@ -30,6 +30,7 @@ final class AppModel: ObservableObject {
     private let identities: IdentityStore
     private let discovery: DiscoveryProviding
     private let makeRemote: (String, Pairing) -> RemoteProviding
+    private let wakeSender: (String) async throws -> Void
     private var client: RemoteProviding?
     private var observation: Task<Void, Never>?
     private var pairing: (session: PairingSession, name: String, host: String)?
@@ -44,12 +45,14 @@ final class AppModel: ObservableObject {
         discovery: DiscoveryProviding = LiveDiscovery(),
         store: DeviceStore = DeviceStore(),
         identities: IdentityStore = KeychainIdentityStore(),
-        makeRemote: @escaping (String, Pairing) -> RemoteProviding = { RemoteClient(host: $0, pairing: $1) }
+        makeRemote: @escaping (String, Pairing) -> RemoteProviding = { RemoteClient(host: $0, pairing: $1) },
+        wakeSender: @escaping (String) async throws -> Void = { try await WakeOnLAN.send(mac: $0) }
     ) {
         self.discovery = discovery
         self.store = store
         self.identities = identities
         self.makeRemote = makeRemote
+        self.wakeSender = wakeSender
     }
 
     var selected: Device? { list.selected }
@@ -85,6 +88,22 @@ final class AppModel: ObservableObject {
         list.selectedID = device.id
         save()
         connect()
+    }
+
+    /// Sends a Wake-on-LAN packet to the selected TV. Sends nothing when the TV has no MAC address.
+    func wakeSelected() {
+        guard let mac = selected?.mac else {
+            errorMessage = "Add the TV's MAC address in Settings to wake it."
+            return
+        }
+        let send = wakeSender
+        Task {
+            do {
+                try await send(mac)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 
     func setMAC(_ mac: String?, for id: String) {

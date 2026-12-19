@@ -5,6 +5,8 @@ this project uses [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-19
+
 ### Added
 - Wake-on-LAN: save a TV's MAC address in Settings, then wake a TV that is off. `padbarctl wake` and `WakeOnLAN.send(mac:)` send the magic packet on the local network.
 - Text entry follows the TV's input counters, so it works on more TVs. `sendText` takes a mode: insert at the cursor (the default) or replace the field.

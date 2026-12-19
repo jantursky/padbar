@@ -67,6 +67,15 @@ final class RemoteFactory {
     }
 }
 
+/// Records the MAC addresses Wake on LAN was asked to send to.
+final class WakeRecorder: @unchecked Sendable {
+    private(set) var sent: [String] = []
+
+    func send(_ mac: String) async throws {
+        sent.append(mac)
+    }
+}
+
 @MainActor
 @Suite struct AppModelTests {
     private let shield = Device(id: "shield-id", name: "SHIELD", host: "10.0.0.2")
@@ -182,5 +191,48 @@ final class RemoteFactory {
         await eventually { model.discovered.count == 2 }
 
         #expect(model.unpaired.map(\.name) == ["Bedroom"])
+    }
+
+    @Test func wakeWithoutAMACSendsNothing() throws {
+        let recorder = WakeRecorder()
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("padbar-tests-\(UUID().uuidString)/devices.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"devices":[{"id":"shield-id","name":"SHIELD","host":"10.0.0.2"}],"selectedID":"shield-id"}"#.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let model = AppModel(
+            discovery: FakeDiscovery(),
+            store: DeviceStore(url: url),
+            identities: MemoryIdentityStore(),
+            makeRemote: { RemoteFactory().make(host: $0, $1) },
+            wakeSender: { try await recorder.send($0) }
+        )
+        model.loadDevices()
+
+        model.wakeSelected()
+        #expect(model.errorMessage != nil)
+        #expect(recorder.sent.isEmpty)
+    }
+
+    @Test func wakeSendsTheSavedMAC() async throws {
+        let recorder = WakeRecorder()
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("padbar-tests-\(UUID().uuidString)/devices.json")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"{"devices":[{"id":"shield-id","name":"SHIELD","host":"10.0.0.2"}],"selectedID":"shield-id"}"#.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let model = AppModel(
+            discovery: FakeDiscovery(),
+            store: DeviceStore(url: url),
+            identities: MemoryIdentityStore(),
+            makeRemote: { RemoteFactory().make(host: $0, $1) },
+            wakeSender: { try await recorder.send($0) }
+        )
+        model.loadDevices()
+        model.setMAC("aabbccddeeff", for: "shield-id")
+
+        model.wakeSelected()
+        await eventually { !recorder.sent.isEmpty }
+        #expect(recorder.sent == ["aabbccddeeff"])
     }
 }
