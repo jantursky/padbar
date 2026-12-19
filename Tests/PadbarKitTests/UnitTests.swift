@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Network
 import Testing
 @testable import PadbarKit
 
@@ -166,5 +167,280 @@ import Testing
 
     @Test func defaultAppsResolveToLinks() {
         #expect(AppShortcut.defaults.allSatisfy { $0.url.contains("://") })
+    }
+}
+
+@Suite struct DiscoveryMappingTests {
+    private func service(_ name: String) -> NWEndpoint {
+        .service(name: name, type: Discovery.serviceType, domain: "local.", interface: nil)
+    }
+
+    @Test func sortsServicesByName() {
+        let found = Discovery.services([service("SHIELD"), service("Bedroom"), service("Den")])
+        #expect(found.map(\.name) == ["Bedroom", "Den", "SHIELD"])
+    }
+
+    @Test func dropsEndpointsThatAreNotServices() {
+        let address = NWEndpoint.hostPort(host: NWEndpoint.Host("10.0.0.2"), port: 6466)
+        #expect(Discovery.services([address, service("SHIELD")]).map(\.name) == ["SHIELD"])
+    }
+
+    @Test func emptyInputGivesEmptyList() {
+        #expect(Discovery.services([]).isEmpty)
+    }
+
+    @Test func keepsOnlySamsungRecordsForTheVolumePath() {
+        let entries: [(endpoint: NWEndpoint, manufacturer: String?)] = [
+            (service("Q80"), "Samsung"),
+            (service("Apple TV"), "Apple"),
+            (service("Untagged"), nil),
+        ]
+        #expect(Discovery.samsungServices(entries).map(\.name) == ["Q80"])
+    }
+
+    @Test func namesTheDiscoveredTVAfterItsService() {
+        let tv = Discovery.services([service("SHIELD")]).first
+        #expect(tv?.id == "SHIELD")
+    }
+}
+
+@Suite struct DeviceMACTests {
+    @Test(arguments: [
+        ("AA:BB:CC:DD:EE:FF", "aabbccddeeff"),
+        ("aa-bb-cc-dd-ee-ff", "aabbccddeeff"),
+        ("aabb.ccdd.eeff", "aabbccddeeff"),
+        ("AABBCCDDEEFF", "aabbccddeeff"),
+        ("  aa bb cc dd ee ff ", "aabbccddeeff"),
+    ])
+    func acceptsCommonFormats(text: String, expected: String) {
+        #expect(Device.normalizedMAC(text) == expected)
+    }
+
+    @Test(arguments: ["", "aa:bb:cc:dd:ee", "aa:bb:cc:dd:ee:ff:00", "gg:bb:cc:dd:ee:ff", "aa:bb:cc:dd:ee:f"])
+    func rejectsWhatIsNotAMAC(text: String) {
+        #expect(Device.normalizedMAC(text) == nil)
+    }
+
+    @Test func oldListDecodesWithoutAMAC() throws {
+        let json = #"{"devices":[{"id":"a","name":"SHIELD","host":"10.0.0.2"}],"selectedID":"a"}"#
+        let list = try JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
+        #expect(list.devices.first?.mac == nil)
+        #expect(list.devices.first?.name == "SHIELD")
+    }
+
+    @Test func macRoundTripsThroughTheStore() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("padbar-mac-\(UUID().uuidString)/devices.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        let json = #"{"devices":[{"id":"a","name":"SHIELD","host":"10.0.0.2","mac":"aabbccddeeff"}],"selectedID":"a"}"#
+        let list = try JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
+        let store = DeviceStore(url: url)
+        try store.save(list)
+        #expect(try store.load().devices.first?.mac == "aabbccddeeff")
+    }
+}
+
+@Suite struct WakeOnLANTests {
+    @Test func packetIsSixFFThenTheAddressSixteenTimes() throws {
+        let packet = try WakeOnLAN.magicPacket(mac: "AA:BB:CC:DD:EE:FF")
+        let address: [UInt8] = [0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]
+        #expect(packet.count == 6 + 16 * 6)
+        #expect(Array(packet.prefix(6)) == [UInt8](repeating: 0xFF, count: 6))
+        for repeatIndex in 0..<16 {
+            let start = 6 + repeatIndex * 6
+            #expect(Array(packet[start..<start + 6]) == address)
+        }
+    }
+
+    @Test func refusesAnInvalidAddressWithoutSending() async {
+        await #expect(throws: WakeOnLAN.Failure.invalidMAC) {
+            try await WakeOnLAN.send(mac: "not-a-mac", to: "127.0.0.1", port: 9)
+        }
+    }
+
+    @Test func sendsThePacketAsUDP() async throws {
+        let port = UInt16.random(in: 49_152..<60_000)
+        let listener = try NWListener(using: .udp, on: NWEndpoint.Port(rawValue: port)!)
+        let (received, continuation) = AsyncStream<Data>.makeStream()
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receiveMessage { data, _, _, _ in
+                if let data { continuation.yield(data) }
+            }
+        }
+        listener.start(queue: .global())
+        defer { listener.cancel() }
+
+        try await WakeOnLAN.send(mac: "aa:bb:cc:dd:ee:ff", to: "127.0.0.1", port: port)
+        var iterator = received.makeAsyncIterator()
+        let packet = await iterator.next()
+        #expect(packet == (try WakeOnLAN.magicPacket(mac: "aa:bb:cc:dd:ee:ff")))
+    }
+}
+
+@Suite struct DeviceMACSetterTests {
+    @Test func setsAndClearsTheMACOfOneDevice() throws {
+        let json = #"{"devices":[{"id":"a","name":"SHIELD","host":"10.0.0.2"},{"id":"b","name":"Q80","host":"10.0.0.3"}]}"#
+        var list = try JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
+        list.setMAC("aabbccddeeff", for: "a")
+        #expect(list.devices.map(\.mac) == ["aabbccddeeff", nil])
+        list.setMAC(nil, for: "a")
+        #expect(list.devices.first?.mac == nil)
+    }
+
+    @Test func ignoresAnUnknownDevice() throws {
+        let json = #"{"devices":[{"id":"a","name":"SHIELD","host":"10.0.0.2"}]}"#
+        var list = try JSONDecoder().decode(DeviceList.self, from: Data(json.utf8))
+        list.setMAC("aabbccddeeff", for: "missing")
+        #expect(list.devices.first?.mac == nil)
+    }
+}
+
+@Suite struct TextEntryTests {
+    private func inject(counter: Int32, fieldCounter: Int32, value: String? = nil) -> Padbar_Remote_RemoteMessage {
+        var message = Padbar_Remote_RemoteMessage()
+        message.imeKeyInject.appInfo.counter = counter
+        message.imeKeyInject.textFieldStatus.counterField = fieldCounter
+        if let value { message.imeKeyInject.textFieldStatus.value = value }
+        return message
+    }
+
+    private func batchEdit(imeCounter: Int32, fieldCounter: Int32) -> Padbar_Remote_RemoteMessage {
+        var message = Padbar_Remote_RemoteMessage()
+        message.imeBatchEdit.imeCounter = imeCounter
+        message.imeBatchEdit.fieldCounter = fieldCounter
+        return message
+    }
+
+    @Test func latestBatchEditCountersAreSentWithText() {
+        var handler = RemoteProtocolHandler()
+        _ = handler.handle(inject(counter: 5, fieldCounter: 7))
+        _ = handler.handle(batchEdit(imeCounter: 6, fieldCounter: 8))
+        let sent = handler.text("x")
+        #expect(sent.imeBatchEdit.imeCounter == 6)
+        #expect(sent.imeBatchEdit.fieldCounter == 8)
+    }
+
+    @Test func insertsAtTheCursorByDefault() {
+        var handler = RemoteProtocolHandler()
+        let edit = handler.text("ab").imeBatchEdit.editInfo.first
+        #expect(edit?.insert == 1)
+        #expect(edit?.textFieldStatus.start == 2)
+        #expect(edit?.textFieldStatus.end == 2)
+        #expect(edit?.textFieldStatus.value == "ab")
+    }
+
+    @Test func replaceCoversTheFieldsCurrentValue() {
+        var handler = RemoteProtocolHandler()
+        _ = handler.handle(inject(counter: 1, fieldCounter: 1, value: "hello"))
+        let edit = handler.text("bye", mode: .replace).imeBatchEdit.editInfo.first
+        #expect(edit?.insert == 0)
+        #expect(edit?.textFieldStatus.start == 0)
+        #expect(edit?.textFieldStatus.end == 5)
+        #expect(edit?.textFieldStatus.value == "bye")
+    }
+
+    @Test func replaceFallsBackToInsertWhenTheValueIsUnknown() {
+        var handler = RemoteProtocolHandler()
+        let edit = handler.text("bye", mode: .replace).imeBatchEdit.editInfo.first
+        #expect(edit?.insert == 1)
+        #expect(edit?.textFieldStatus.start == 3)
+    }
+
+    @Test func aSecondReplaceCoversTheTextJustSent() {
+        var handler = RemoteProtocolHandler()
+        _ = handler.handle(inject(counter: 1, fieldCounter: 1, value: "hello"))
+        _ = handler.text("bye", mode: .replace)
+        let edit = handler.text("hi", mode: .replace).imeBatchEdit.editInfo.first
+        #expect(edit?.insert == 0)
+        #expect(edit?.textFieldStatus.end == 3)
+    }
+
+    @Test func anInsertMakesTheValueUnknownAgain() {
+        var handler = RemoteProtocolHandler()
+        _ = handler.handle(inject(counter: 1, fieldCounter: 1, value: "hello"))
+        _ = handler.text("!")
+        let edit = handler.text("bye", mode: .replace).imeBatchEdit.editInfo.first
+        #expect(edit?.insert == 1)
+    }
+
+    @Test func emptyTextSendsNothing() async throws {
+        let pairing = Pairing(identity: try ClientIdentity.generate(commonName: "Test"), serverFingerprint: Data())
+        let client = RemoteClient(host: "127.0.0.1", pairing: pairing)
+        // Not connected: any real send would throw notConnected, so a quiet return proves nothing was sent.
+        try await client.sendText("")
+        await #expect(throws: PadbarError.notConnected) {
+            try await client.sendText("a")
+        }
+    }
+}
+
+@Suite struct LibraryAPITests {
+    @Test func tvKeysHaveTheKeyEventCodes() {
+        let expected: [(RemoteKey, Int32, String)] = [
+            (.info, 165, "info"),
+            (.channelUp, 166, "channel-up"),
+            (.channelDown, 167, "channel-down"),
+            (.tv, 170, "tv"),
+            (.guide, 172, "guide"),
+            (.captions, 175, "captions"),
+            (.tvInput, 178, "tv-input"),
+        ]
+        for (key, code, name) in expected {
+            #expect(key.rawValue == code)
+            #expect(key.name == name)
+            #expect(RemoteKey(name: name) == key)
+        }
+    }
+
+    @Test func refusedConnectionArrivesAsErrorAndStatus() async throws {
+        let pairing = Pairing(identity: try ClientIdentity.generate(commonName: "Test"), serverFingerprint: Data())
+        // Nothing listens on this loopback port in the test, so the connection is refused.
+        let client = RemoteClient(host: "127.0.0.1", port: 1, pairing: pairing)
+        let events = await client.events()
+        await client.connect()
+        var sawError = false
+        var sawFailedStatus = false
+        let deadline = Date().addingTimeInterval(10)
+        for await event in events {
+            switch event {
+            case .error: sawError = true
+            case .status(.failed): sawFailedStatus = true
+            default: break
+            }
+            if (sawError && sawFailedStatus) || Date() > deadline { break }
+        }
+        await client.disconnect()
+        #expect(sawError)
+        #expect(sawFailedStatus)
+    }
+}
+
+@Suite struct PairingImportTests {
+    private func validExport() throws -> Data {
+        let identity = try ClientIdentity.generate(commonName: "Test")
+        return try Pairing(identity: identity, serverFingerprint: Data([9, 9])).exported()
+    }
+
+    @Test func rejectsBadBase64() {
+        let json = #"{"version":1,"certificate":"not base64!","privateKey":"AAAA","serverFingerprint":"AAAA"}"#
+        #expect(throws: (any Error).self) { try Pairing(importing: Data(json.utf8)) }
+    }
+
+    @Test func rejectsAnotherVersion() throws {
+        var object = try JSONSerialization.jsonObject(with: try validExport()) as? [String: Any] ?? [:]
+        object["version"] = 2
+        let data = try JSONSerialization.data(withJSONObject: object)
+        #expect(throws: PairingImportError.unsupportedVersion(2)) { try Pairing(importing: data) }
+    }
+
+    @Test func rejectsABadKey() {
+        let json = #"{"version":1,"certificate":"AAAA","privateKey":"AAAA","serverFingerprint":"AAAA"}"#
+        #expect(throws: (any Error).self) { try Pairing(importing: Data(json.utf8)) }
+    }
+
+    @Test func aValidExportRoundTripsItsFingerprint() throws {
+        let pairing = try Pairing(importing: try validExport())
+        #expect(pairing.serverFingerprint == Data([9, 9]))
     }
 }

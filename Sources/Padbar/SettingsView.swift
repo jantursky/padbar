@@ -287,6 +287,7 @@ private struct DeviceSettings: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(device.name).font(.system(size: 13, weight: .semibold))
                                     Text(device.host).font(.system(size: 11)).foregroundStyle(.secondary)
+                                    MACField(model: model, device: device)
                                 }
                                 Spacer()
                                 if device.id == model.selected?.id { StatusLabel(model: model) }
@@ -298,8 +299,45 @@ private struct DeviceSettings: View {
                     }
                     .card()
                 }
-                Caption("Forgetting a TV removes its key from your Keychain.")
+                Caption(
+                    "Forgetting a TV removes its key from your Keychain. Wake needs the TV's MAC address, which is in its network settings."
+                )
             }
+        }
+    }
+}
+
+/// Edits a TV's MAC address. Empty clears it; anything else must be a MAC address.
+private struct MACField: View {
+    @ObservedObject var model: AppModel
+    let device: Device
+    @State private var text = ""
+    @State private var invalid = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            TextField("MAC address", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 11))
+                .frame(width: 150)
+                .onSubmit(save)
+            if invalid {
+                Text("Not a MAC address").font(.system(size: 11)).foregroundStyle(.red)
+            }
+        }
+        .onAppear { text = device.mac ?? "" }
+        .help("Find the Ethernet or Wi-Fi MAC address in the TV's network settings.")
+    }
+
+    private func save() {
+        if text.trimmingCharacters(in: .whitespaces).isEmpty {
+            invalid = false
+            model.setMAC(nil, for: device.id)
+        } else if let mac = Device.normalizedMAC(text) {
+            invalid = false
+            model.setMAC(mac, for: device.id)
+        } else {
+            invalid = true
         }
     }
 }

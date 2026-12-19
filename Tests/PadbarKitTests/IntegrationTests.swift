@@ -126,3 +126,15 @@ private func connected(to tv: MockTV, backoff: Backoff = Backoff(initial: 0.05),
         await #expect(throws: PadbarError.notConnected) { try await client.send(.home) }
     }
 }
+
+@Suite struct PairingExportFlow {
+    @Test func importedPairingReconnectsWithoutPairingAgain() async throws {
+        let tv = try await MockTV(mode: .remote, identity: tvIdentity)
+        defer { tv.stop() }
+        let imported = try Pairing(importing: try pairing().exported())
+        let client = RemoteClient(host: "127.0.0.1", port: tv.port, pairing: imported, backoff: Backoff(initial: 0.05))
+        try await client.waitUntilConnected()
+        #expect(await client.state.model == "Mock TV")
+        await client.disconnect()
+    }
+}

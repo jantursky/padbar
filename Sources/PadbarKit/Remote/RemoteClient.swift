@@ -92,9 +92,10 @@ public actor RemoteClient {
         try await write(RemoteProtocolHandler.key(key, press: press))
     }
 
-    public func sendText(_ text: String) async throws {
+    /// Types `text` into the focused field on the TV. Empty text sends nothing.
+    public func sendText(_ text: String, mode: TextEditMode = .insert) async throws {
         guard !text.isEmpty else { return }
-        try await write(handler.text(text))
+        try await write(handler.text(text, mode: mode))
     }
 
     /// Opens a deep link such as `https://www.youtube.com` on the TV.
@@ -168,6 +169,9 @@ public actor RemoteClient {
         guard status != new else { return }
         status = new
         observers.values.forEach { $0.yield(.status(new)) }
+        if case .failed(let error) = new {
+            observers.values.forEach { $0.yield(.error(error)) }
+        }
     }
 
     private func setState(_ new: RemoteState) {

@@ -8,7 +8,7 @@ json="$(swift test --show-codecov-path)"
 mkdir -p coverage
 profile="$(dirname "$json")/default.profdata"
 binary="$(find -L "$(swift build --show-bin-path)" -path '*Tests.xctest/Contents/MacOS/*' -type f -perm -111 | head -1)"
-ignore='\.pb\.swift|/\.build/|/Tests/|Discovery\.swift|IdentityStore\.swift|/Sources/Padbar/|/Sources/padbarctl/'
+ignore='\.pb\.swift|/\.build/|/Tests/|BonjourBrowser\.swift|KeychainIdentityStore\.swift|/Sources/Padbar/|/Sources/padbarctl/'
 xcrun llvm-cov export -format=lcov "$binary" -instr-profile "$profile" -ignore-filename-regex="$ignore" > coverage/lcov.info
 awk -F: -v gate="${COVERAGE_GATE:-90}" '
   /^LF:/ { total += $2 } /^LH:/ { hit += $2 }

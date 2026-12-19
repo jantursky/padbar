@@ -25,6 +25,14 @@ public enum RemoteKey: Int32, CaseIterable, Codable, Sendable {
     case sleep = 223
     case wakeUp = 224
     case allApps = 284
+    // Android KeyEvent codes for the TV-specific keys (KeyEvent reference, not deprecated).
+    case info = 165
+    case channelUp = 166
+    case channelDown = 167
+    case tv = 170
+    case guide = 172
+    case captions = 175
+    case tvInput = 178
 
     /// Name used on the command line and in saved key mappings, e.g. `volume-up`.
     public var name: String {

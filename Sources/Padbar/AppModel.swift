@@ -26,9 +26,11 @@ final class AppModel: ObservableObject {
     private var samsung: SamsungRemote?
     private var volumeQueue: Task<Void, Never>?
 
-    private let store = DeviceStore()
-    private let identities: IdentityStore = KeychainIdentityStore()
-    private var client: RemoteClient?
+    private let store: DeviceStore
+    private let identities: IdentityStore
+    private let discovery: DiscoveryProviding
+    private let makeRemote: (String, Pairing) -> RemoteProviding
+    private var client: RemoteProviding?
     private var observation: Task<Void, Never>?
     private var pairing: (session: PairingSession, name: String, host: String)?
     private lazy var remoteMode = RemoteModeController(model: self)
@@ -36,6 +38,19 @@ final class AppModel: ObservableObject {
     private var hotKey: HotKey?
     /// Commands are chained so that a key's release never overtakes its press.
     private var queue: Task<Void, Never>?
+
+    /// The defaults use the live Mac services. Tests pass fakes instead.
+    init(
+        discovery: DiscoveryProviding = LiveDiscovery(),
+        store: DeviceStore = DeviceStore(),
+        identities: IdentityStore = KeychainIdentityStore(),
+        makeRemote: @escaping (String, Pairing) -> RemoteProviding = { RemoteClient(host: $0, pairing: $1) }
+    ) {
+        self.discovery = discovery
+        self.store = store
+        self.identities = identities
+        self.makeRemote = makeRemote
+    }
 
     var selected: Device? { list.selected }
 
@@ -45,7 +60,7 @@ final class AppModel: ObservableObject {
     }
 
     func start() {
-        perform { self.list = try self.store.load() }
+        loadDevices()
         registerHotKey()
         browse()
         browseSamsung()
@@ -62,10 +77,19 @@ final class AppModel: ObservableObject {
 
     // MARK: Devices
 
+    func loadDevices() {
+        perform { self.list = try self.store.load() }
+    }
+
     func select(_ device: Device) {
         list.selectedID = device.id
         save()
         connect()
+    }
+
+    func setMAC(_ mac: String?, for id: String) {
+        list.setMAC(mac, for: id)
+        save()
     }
 
     func forget(_ device: Device) {
@@ -79,10 +103,10 @@ final class AppModel: ObservableObject {
         perform { try self.store.save(self.list) }
     }
 
-    private func browse() {
+    func browse() {
         Task {
             do {
-                for try await found in Discovery.browse() {
+                for try await found in discovery.browse() {
                     discovered = found
                     await followAddressChanges(found)
                 }
@@ -95,7 +119,7 @@ final class AppModel: ObservableObject {
     private func followAddressChanges(_ found: [DiscoveredTV]) async {
         for tv in found {
             guard let device = list.devices.first(where: { $0.name == tv.name }),
-                let host = try? await Discovery.resolveHost(tv),
+                let host = try? await discovery.resolveHost(tv),
                 host != device.host
             else { continue }
             list.upsert(name: tv.name, host: host)
@@ -114,7 +138,7 @@ final class AppModel: ObservableObject {
                 status = .failed(.notPaired)
                 return
             }
-            let client = RemoteClient(host: device.host, pairing: stored)
+            let client = makeRemote(device.host, stored)
             self.client = client
             observation = Task {
                 await client.connect()
@@ -123,6 +147,7 @@ final class AppModel: ObservableObject {
                     switch event {
                     case .status(let new): status = new
                     case .state(let new): state = new
+                    case .error: break  // The same failure arrives as .status(.failed) above.
                     }
                 }
             }
@@ -155,11 +180,11 @@ final class AppModel: ObservableObject {
 
     private func browseSamsung() {
         Task {
-            for await found in Discovery.browseSamsung() {
+            for await found in discovery.browseSamsung() {
                 samsungTVs = found
                 // Follow the TV when its address changes.
                 if let current = preferences.volumeTV, let tv = found.first(where: { $0.name == current.name }),
-                    let host = try? await Discovery.resolveHost(tv), host != current.host
+                    let host = try? await discovery.resolveHost(tv), host != current.host
                 {
                     preferences.volumeTV?.host = host
                     samsung = nil
@@ -179,7 +204,7 @@ final class AppModel: ObservableObject {
         }
         Task {
             do {
-                preferences.volumeTV = VolumeTV(name: name, host: try await Discovery.resolveHost(tv))
+                preferences.volumeTV = VolumeTV(name: name, host: try await discovery.resolveHost(tv))
                 volumeNote = "Choose Allow on the TV if it asks."
                 guard let remote = volumeRemote() else { return }
                 try await remote.connect()
@@ -228,14 +253,14 @@ final class AppModel: ObservableObject {
     }
 
     func type(_ text: String) {
-        enqueue { try await $0.sendText(text) }
+        enqueue { try await $0.sendText(text, mode: .insert) }
     }
 
     func launch(_ app: AppShortcut) {
         enqueue { try await $0.open(link: app.url) }
     }
 
-    private func enqueue(_ command: @escaping @Sendable (RemoteClient) async throws -> Void) {
+    private func enqueue(_ command: @escaping @Sendable (RemoteProviding) async throws -> Void) {
         guard let client else { return }
         let previous = queue
         queue = Task {
@@ -251,7 +276,7 @@ final class AppModel: ObservableObject {
     // MARK: Pairing
 
     func pair(with tv: DiscoveredTV) {
-        beginPairing(name: tv.name) { try await Discovery.resolveHost(tv) }
+        beginPairing(name: tv.name) { try await self.discovery.resolveHost(tv) }
     }
 
     func pair(address: String) {

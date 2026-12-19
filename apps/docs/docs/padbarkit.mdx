@@ -147,15 +147,22 @@ func watch(_ remote: RemoteClient) async {
             print(error.localizedDescription)
         case .status(.connecting), .status(.disconnected):
             break
+        case .error(let error):
+            // The same failure as `.status(.failed(_))`, for code that only wants errors.
+            print("error:", error.localizedDescription)
         case .state(let state):
             print(state.model ?? "-", state.isOn ?? false, state.currentApp ?? "-")
             if let volume = state.volume {
                 print("\(volume.level)/\(volume.maximum)", volume.muted)
             }
+        @unknown default:
+            break
         }
     }
 }
 ```
+
+`RemoteEvent` gained the `error` case in 1.1. A `switch` over it without a `default` or `@unknown default` stops compiling, so handle the new case or add `@unknown default`.
 
 The same values are available at any time as `await remote.status` and `await remote.state`. Fields of `RemoteState` are `nil` until the TV reports them.
 
@@ -184,6 +191,39 @@ The errors PadbarKit raises itself are `PadbarError` values. Errors from the fil
 | `malformedMessage` | The TV sent data that could not be read |
 | `security(String)` | A certificate, key or Keychain operation failed |
 
+## Keys
+
+`RemoteKey` has the keys of a standard remote, plus channel up and down, info, guide, captions, TV and TV input (added in 1.1). Each has the Android key code the TV expects. Pass a raw code to reach a key that has no case.
+
+## Export a pairing
+
+`Pairing.exported()` turns a pairing into JSON data, and `Pairing(importing:)` reads it back. Use this to move a pairing to another app or to a sandbox that cannot read Padbar's Keychain item.
+
+```swift
+import Foundation
+import PadbarKit
+
+func copyPairing(_ pairing: Pairing) throws -> Pairing {
+    // `data` holds the client's private key. Send it over a channel you trust, and never write it to a file you share.
+    let data = try pairing.exported()
+    return try Pairing(importing: data)
+}
+```
+
+> **Warning:** an exported pairing contains a private key. Anyone who has it can control the TV as you. Store it in the Keychain or an equivalent secret store, never in a repository, a log or a shared folder. Importing does not store anything: pass the result to an `IdentityStore` to keep it.
+
+Importing rejects data that is not valid JSON or base64, data with an unknown `version` (`PairingImportError.unsupportedVersion`), and a certificate or key that does not parse.
+
+## Wake a TV
+
+`WakeOnLAN.send(mac:)` broadcasts a magic packet to the local network, port 9. Give it the TV's MAC address in any common format. It reaches only the local network, so a TV on another subnet will not wake. `WakeOnLAN.magicPacket(mac:)` returns the packet bytes without sending them.
+
+```swift
+import PadbarKit
+
+try await WakeOnLAN.send(mac: "aa:bb:cc:dd:ee:ff")
+```
+
 ## Other types
 
 | Type | Purpose |
@@ -191,4 +231,4 @@ The errors PadbarKit raises itself are `PadbarError` values. Errors from the fil
 | `RemoteKey` | The keys you can send. `name` and `init?(name:)` convert to names such as `volume-up` |
 | `KeyMapping` | Maps macOS virtual key codes to `RemoteKey`. `.standard` is the app's default; `key(for:)` and `bind(_:to:)` read and change it |
 | `AppShortcut` | A named link or package. `url` is what to pass to `open(link:)`; `defaults` is the app's starting grid |
-| `Device`, `DeviceList` | Saved TVs. `device(matching:)` finds one by id, address or name |
+| `Device`, `DeviceList` | Saved TVs. `device(matching:)` finds one by id, address or name. `Device.mac` is the optional MAC address for Wake-on-LAN |
