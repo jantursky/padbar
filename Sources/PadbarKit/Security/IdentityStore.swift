@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 /// What is remembered about a paired TV.
 public struct Pairing: Sendable {
@@ -16,72 +15,6 @@ public protocol IdentityStore: Sendable {
     func pairing(for deviceID: String) throws -> Pairing?
     func save(_ pairing: Pairing, for deviceID: String) throws
     func removePairing(for deviceID: String) throws
-}
-
-private struct StoredPairing: Codable {
-    let certificate: Data
-    let privateKey: Data
-    let serverFingerprint: Data
-
-    init(_ pairing: Pairing) {
-        certificate = pairing.identity.certificateDER
-        privateKey = pairing.identity.privateKeyData
-        serverFingerprint = pairing.serverFingerprint
-    }
-
-    func pairing() throws -> Pairing {
-        Pairing(
-            identity: try ClientIdentity(certificateDER: certificate, privateKeyData: privateKey),
-            serverFingerprint: serverFingerprint
-        )
-    }
-}
-
-/// Stores one generic password item per TV in the login keychain.
-public struct KeychainIdentityStore: IdentityStore {
-    private let service: String
-
-    public init(service: String = "com.apptiary.padbar.pairing") {
-        self.service = service
-    }
-
-    private func query(_ deviceID: String) -> [CFString: Any] {
-        [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: deviceID,
-        ]
-    }
-
-    public func pairing(for deviceID: String) throws -> Pairing? {
-        var query = query(deviceID)
-        query[kSecReturnData] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else { throw keychainError(status) }
-        return try JSONDecoder().decode(StoredPairing.self, from: data).pairing()
-    }
-
-    public func save(_ pairing: Pairing, for deviceID: String) throws {
-        let data = try JSONEncoder().encode(StoredPairing(pairing))
-        var status = SecItemUpdate(query(deviceID) as CFDictionary, [kSecValueData: data] as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = query(deviceID)
-            item[kSecValueData] = data
-            status = SecItemAdd(item as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw keychainError(status) }
-    }
-
-    public func removePairing(for deviceID: String) throws {
-        let status = SecItemDelete(query(deviceID) as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else { throw keychainError(status) }
-    }
-
-    private func keychainError(_ status: OSStatus) -> PadbarError {
-        .security(SecCopyErrorMessageString(status, nil) as String? ?? "keychain status \(status)")
-    }
 }
 
 /// Keeps pairings for the lifetime of the process.
@@ -101,5 +34,46 @@ public final class MemoryIdentityStore: IdentityStore, @unchecked Sendable {
 
     public func removePairing(for deviceID: String) throws {
         lock.withLock { items[deviceID] = nil }
+    }
+}
+
+/// Why a pairing export could not be imported.
+public enum PairingImportError: Error, Equatable, Sendable {
+    case unsupportedVersion(Int)
+}
+
+/// A pairing as portable data: the client certificate, its private key and the TV's fingerprint.
+/// Its fields are base64 in JSON. It contains a private key, so store it like a password.
+struct PairingExport: Codable {
+    static let currentVersion = 1
+
+    let version: Int
+    let certificate: Data
+    let privateKey: Data
+    let serverFingerprint: Data
+}
+
+extension Pairing {
+    /// The pairing as JSON data, for moving it to another app or sandbox. It contains a private key.
+    public func exported() throws -> Data {
+        try JSONEncoder().encode(
+            PairingExport(
+                version: PairingExport.currentVersion,
+                certificate: identity.certificateDER,
+                privateKey: identity.privateKeyData,
+                serverFingerprint: serverFingerprint
+            ))
+    }
+
+    /// Reads a pairing written by `exported()`. Nothing is stored: save the result with an `IdentityStore` if you want to keep it.
+    public init(importing data: Data) throws {
+        let export = try JSONDecoder().decode(PairingExport.self, from: data)
+        guard export.version == PairingExport.currentVersion else {
+            throw PairingImportError.unsupportedVersion(export.version)
+        }
+        self.init(
+            identity: try ClientIdentity(certificateDER: export.certificate, privateKeyData: export.privateKey),
+            serverFingerprint: export.serverFingerprint
+        )
     }
 }

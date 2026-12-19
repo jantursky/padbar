@@ -32,4 +32,6 @@ public enum ConnectionStatus: Equatable, Sendable {
 public enum RemoteEvent: Equatable, Sendable {
     case status(ConnectionStatus)
     case state(RemoteState)
+    /// A connection failure, the same failure that `status(.failed(_))` reports. Added in 1.1.
+    case error(PadbarError)
 }

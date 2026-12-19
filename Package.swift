@@ -31,5 +31,6 @@ let package = Package(
         ),
         .executableTarget(name: "Padbar", dependencies: ["PadbarKit"]),
         .testTarget(name: "PadbarKitTests", dependencies: ["PadbarKit"]),
+        .testTarget(name: "PadbarAppTests", dependencies: ["Padbar", "PadbarKit"]),
     ]
 )

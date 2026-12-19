@@ -14,6 +14,8 @@ struct RemoteProtocolHandler {
     private var features: Features = [.ping, .key, .ime, .power, .volume, .appLink]
     private var imeCounter: Int32 = 0
     private var fieldCounter: Int32 = 0
+    /// The focused field's content as the TV last reported it. Nil when the TV has not said.
+    private var fieldValue: String?
     private(set) var state = RemoteState()
     /// True once the TV has finished the handshake and accepts commands.
     private(set) var isReady = false
@@ -44,11 +46,14 @@ struct RemoteProtocolHandler {
             state.currentApp = inject.appInfo.appPackage
             imeCounter = inject.appInfo.counter
             fieldCounter = inject.textFieldStatus.counterField
+            if inject.hasTextFieldStatus { fieldValue = inject.textFieldStatus.value }
         } else if message.hasImeShowRequest, message.imeShowRequest.hasTextFieldStatus {
             fieldCounter = message.imeShowRequest.textFieldStatus.counterField
+            fieldValue = message.imeShowRequest.textFieldStatus.value
         } else if message.hasImeBatchEdit {
-            if imeCounter == 0 { imeCounter = message.imeBatchEdit.imeCounter }
-            if fieldCounter == 0 { fieldCounter = message.imeBatchEdit.fieldCounter }
+            // Every new batch edit carries the counters the TV is now on, so the latest value always wins.
+            imeCounter = message.imeBatchEdit.imeCounter
+            fieldCounter = message.imeBatchEdit.fieldCounter
         }
         return reply == Padbar_Remote_RemoteMessage() ? nil : reply
     }
@@ -70,19 +75,28 @@ struct RemoteProtocolHandler {
         return message
     }
 
-    /// Inserts `text` at the cursor of the focused field.
-    func text(_ text: String) -> Padbar_Remote_RemoteMessage {
+    /// Inserts `text` at the cursor, or replaces the field's content when `mode` is `.replace` and the field's value is known.
+    mutating func text(_ text: String, mode: TextEditMode = .insert) -> Padbar_Remote_RemoteMessage {
+        let replacing = mode == .replace ? fieldValue : nil
         var object = Padbar_Remote_ImeObject()
-        object.start = Int32(text.utf16.count)
-        object.end = Int32(text.utf16.count)
-        object.value = text
         var edit = Padbar_Remote_EditInfo()
-        edit.insert = 1
+        if let current = replacing {
+            object.start = 0
+            object.end = Int32(current.utf16.count)
+            edit.insert = 0
+        } else {
+            object.start = Int32(text.utf16.count)
+            object.end = Int32(text.utf16.count)
+            edit.insert = 1
+        }
+        object.value = text
         edit.textFieldStatus = object
         var message = Padbar_Remote_RemoteMessage()
         message.imeBatchEdit.imeCounter = imeCounter
         message.imeBatchEdit.fieldCounter = fieldCounter
         message.imeBatchEdit.editInfo = [edit]
+        // A replace leaves exactly `text` in the field. An insert leaves the content unknown until the TV reports it.
+        fieldValue = replacing == nil ? nil : text
         return message
     }
 }

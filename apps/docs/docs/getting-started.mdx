@@ -66,6 +66,10 @@ Select a text field on the TV, type into **Type on the TV** and press Return or 
 
 The grid starts with YouTube, Netflix, Disney+, Plex, Kodi and GeForce NOW. Edit it under **Settings → Apps**, where you can add, remove, reorder and restore the defaults. An entry's link is either a URL (anything containing `:`) or an Android package name, which Padbar opens as `market://launch?id=<package>`. What happens then depends on the TV and on whether the app is installed.
 
+### Waking a TV
+
+Padbar can wake a TV that is off with a Wake-on-LAN packet. Enter the TV's MAC address under **Settings → Devices**, next to its name. When the TV is offline, the window shows **Wake on LAN**. A TV that is connected but asleep keeps the **Wake** button, which sends the power key. Find it in the TV's Ethernet or Wi-Fi network settings. The packet is broadcast on the local network only, so a TV on another subnet will not wake.
+
 ### Settings
 
 | Tab | Contents |
@@ -73,4 +77,4 @@ The grid starts with YouTube, Netflix, Disney+, Plex, Kodi and GeForce NOW. Edit
 | General | Launch at login, and the remote mode shortcut |
 | Keys | The [keyboard mapping](/remote-mode#keyboard-mapping) |
 | Apps | The app grid |
-| Devices | Paired TVs, with **Forget** |
+| Devices | Paired TVs, with **Forget** and the MAC address used to wake a TV |

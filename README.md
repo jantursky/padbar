@@ -108,10 +108,10 @@ The details are in [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
 ## Supported devices
 
-| Device | State |
-| --- | --- |
-| NVIDIA SHIELD Android TV | Discovery, pairing, power state and current app verified |
-| Other Android TV and Google TV devices | Expected to work, not tested |
+| Device | State | Text entry |
+| --- | --- | --- |
+| NVIDIA SHIELD Android TV | Discovery, pairing, power state and current app verified | Untested: not yet run on hardware |
+| Other Android TV and Google TV devices | Expected to work, not tested | Untested |
 
 ## Prior art
 

@@ -36,6 +36,12 @@ The app runs in the macOS sandbox, so its list of TVs lives in its own container
 
 Padbar retries on its own. Check that the TV is on the network. For a TV paired by IP address, check that the address has not changed. If the window offers **Pair again**, use it.
 
+## Wake does nothing
+
+- Enter the TV's MAC address under **Settings → Devices**. Wake needs it.
+- The packet reaches only the local network. Run the Mac and the TV on the same subnet.
+- Some TVs ignore Wake-on-LAN unless it is enabled in their network settings.
+
 ## Volume shows no number
 
 The TV reports no volume range, which is common when volume goes over HDMI-CEC. The buttons still send volume keys.

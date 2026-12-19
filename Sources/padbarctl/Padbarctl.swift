@@ -7,7 +7,7 @@ struct Padbarctl: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "padbarctl",
         abstract: "Control an Android TV or Google TV from the terminal.",
-        subcommands: [Discover.self, Pair.self, Devices.self, Key.self, Text.self, Open.self, Status.self, Forget.self]
+        subcommands: [Discover.self, Pair.self, Devices.self, Key.self, Text.self, Open.self, Status.self, Forget.self, Wake.self]
     )
 }
 
@@ -203,5 +203,22 @@ struct Forget: ParsableCommand {
         try KeychainIdentityStore().removePairing(for: device.id)
         try store.save(list)
         print("Forgot \(device.name).")
+    }
+}
+
+struct Wake: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Wake a TV that is off by sending a magic packet to its MAC address on the local network."
+    )
+
+    @OptionGroup var target: Target
+
+    func run() async throws {
+        let device = try target.resolve()
+        guard let mac = device.mac else {
+            throw ValidationError("\(device.name) has no MAC address saved. Add it in the Padbar settings first.")
+        }
+        try await WakeOnLAN.send(mac: mac)
+        print("Sent a wake packet to \(device.name) (\(mac)) on the local network.")
     }
 }
