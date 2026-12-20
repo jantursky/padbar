@@ -52,6 +52,14 @@ no TV will show up.
 The certificate made for this pairing is kept in your Keychain. You pair again
 only if you forget the TV or it forgets the Mac.
 
+## Voice commands
+
+Padbar adds actions such as **Volume Up** and **Mute** to Shortcuts. Give one a
+phrase under System Settings → Accessibility → Speech → Vocal Shortcuts.
+
+Any other button has a URL, such as `padbar://key/menu`, with the same key names
+as `padbarctl`.
+
 ## Command line
 
 ```sh
