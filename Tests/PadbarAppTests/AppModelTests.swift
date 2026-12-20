@@ -32,6 +32,7 @@ final class FakeDiscovery: DiscoveryProviding {
 final class FakeRemote: RemoteProviding, @unchecked Sendable {
     let host: String
     private(set) var disconnected = false
+    private(set) var sent: [RemoteKey] = []
     private let events: AsyncStream<RemoteEvent>
     private let continuation: AsyncStream<RemoteEvent>.Continuation
 
@@ -49,7 +50,7 @@ final class FakeRemote: RemoteProviding, @unchecked Sendable {
 
     func events() async -> AsyncStream<RemoteEvent> { events }
 
-    func send(_ key: RemoteKey, press: KeyAction) async throws {}
+    func send(_ key: RemoteKey, press: KeyAction) async throws { sent.append(key) }
     func sendText(_ text: String, mode: TextEditMode) async throws {}
     func open(link: String) async throws {}
 
@@ -212,6 +213,43 @@ final class WakeRecorder: @unchecked Sendable {
         model.wakeSelected()
         #expect(model.errorMessage != nil)
         #expect(recorder.sent.isEmpty)
+    }
+
+    @Test func urlCommandsWaitForTheConnectionAndKeepTheirOrder() async throws {
+        let identities = MemoryIdentityStore()
+        try identities.save(try pairing(), for: shield.id)
+        let factory = RemoteFactory()
+        let (model, _, url) = try makeModel(identities: identities, factory: factory)
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        // Arrives before the app has connected, as when the URL launches it.
+        model.open(try #require(URL(string: "padbar://key/volume-up")))
+        model.open(try #require(URL(string: "padbar://key/mute")))
+        model.connect()
+        await eventually { factory.made.count == 1 }
+        let remote = try #require(factory.made.first)
+        #expect(remote.sent.isEmpty)
+
+        remote.emit(.status(.connected))
+        await eventually { remote.sent.count == 2 }
+        #expect(remote.sent == [.volumeUp, .mute])
+    }
+
+    @Test func urlCommandGivesUpWithoutAConnection() async throws {
+        let (model, _, url) = try makeModel()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        model.open(try #require(URL(string: "padbar://key/home")), timeout: 0.1)
+        await eventually { model.errorMessage != nil }
+        #expect(model.errorMessage == PadbarError.notConnected.localizedDescription)
+    }
+
+    @Test func unknownURLIsReported() throws {
+        let (model, _, url) = try makeModel()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        model.open(try #require(URL(string: "padbar://key/louder")))
+        #expect(model.errorMessage?.contains("padbar://key/louder") == true)
     }
 
     @Test func wakeSendsTheSavedMAC() async throws {

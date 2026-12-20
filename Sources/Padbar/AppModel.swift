@@ -39,6 +39,8 @@ final class AppModel: ObservableObject {
     private var hotKey: HotKey?
     /// Commands are chained so that a key's release never overtakes its press.
     private var queue: Task<Void, Never>?
+    /// Commands from outside wait their turn here, so two in a row keep their order.
+    private var externalQueue: Task<Void, Error>?
 
     /// The defaults use the live Mac services. Tests pass fakes instead.
     init(
@@ -189,13 +191,51 @@ final class AppModel: ObservableObject {
 
     func press(_ key: RemoteKey, _ press: KeyAction = .short) {
         light(key, press)
-        if preferences.volumeTV != nil, [.volumeUp, .volumeDown, .mute].contains(key) {
+        if usesVolumeTV(key) {
             return sendVolume(key, press)
         }
         enqueue { try await $0.send(key, press: press) }
     }
 
+    // MARK: Commands from outside: URLs, Shortcuts and voice
+
+    /// Handles `padbar://key/<name>`, with the same key names as `padbarctl`.
+    func open(_ url: URL, timeout: TimeInterval = 10) {
+        guard url.scheme?.lowercased() == "padbar", url.host?.lowercased() == "key",
+            let key = RemoteKey(name: url.lastPathComponent)
+        else {
+            errorMessage = "Padbar does not understand \(url.absoluteString)."
+            return
+        }
+        pressWhenConnected(key, timeout: timeout)
+    }
+
+    /// Presses `key` once the TV can take it. Such a command can be what launched the app, so the
+    /// connection gets time to come up. The task throws when it does not.
+    @discardableResult
+    func pressWhenConnected(_ key: RemoteKey, timeout: TimeInterval = 10) -> Task<Void, Error> {
+        let previous = externalQueue
+        let task = Task {
+            _ = await previous?.result
+            let deadline = Date().addingTimeInterval(timeout)
+            while status != .connected, !usesVolumeTV(key), Date() < deadline {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+            guard status == .connected || usesVolumeTV(key) else {
+                errorMessage = PadbarError.notConnected.localizedDescription
+                throw PadbarError.notConnected
+            }
+            press(key)
+        }
+        externalQueue = task
+        return task
+    }
+
     // MARK: Volume through a Samsung TV
+
+    private func usesVolumeTV(_ key: RemoteKey) -> Bool {
+        preferences.volumeTV != nil && [.volumeUp, .volumeDown, .mute].contains(key)
+    }
 
     private func browseSamsung() {
         Task {

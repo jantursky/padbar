@@ -41,6 +41,7 @@ struct SettingsView: View {
         case general = "General"
         case keys = "Keys"
         case apps = "Apps"
+        case voice = "Voice"
         case devices = "Devices"
     }
 
@@ -57,6 +58,7 @@ struct SettingsView: View {
                 case .general: GeneralSettings(model: model, preferences: preferences)
                 case .keys: KeySettings(preferences: preferences)
                 case .apps: AppSettings(preferences: preferences)
+                case .voice: VoiceSettings()
                 case .devices: DeviceSettings(model: model)
                 }
             }
@@ -269,6 +271,39 @@ private struct AppSettings: View {
                 Button("Restore defaults") { preferences.apps = AppShortcut.defaults }
             }
         }
+    }
+}
+
+private struct VoiceSettings: View {
+    private static let commands = PadbarShortcuts.appShortcuts.count
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Say a command from any app")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("1. Open Accessibility settings and choose Vocal Shortcuts.")
+                Text("2. Add one and pick a Padbar action, such as Volume Up.")
+                Text("3. Type your phrase, such as “Hey Padbar, volume up”, then say it when asked.")
+            }
+            .font(.system(size: 12))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+            .card()
+            HStack {
+                Button("Open Accessibility settings") { open("x-apple.systempreferences:com.apple.Accessibility-Settings.extension") }
+                Button("Open Shortcuts") { open("shortcuts://") }
+                Spacer()
+            }
+            Caption(
+                "Padbar has \(Self.commands) ready actions, so there is nothing to build in Shortcuts. Vocal Shortcuts needs a Mac with Apple silicon."
+            )
+        }
+    }
+
+    private func open(_ address: String) {
+        if let url = URL(string: address) { NSWorkspace.shared.open(url) }
     }
 }
 
