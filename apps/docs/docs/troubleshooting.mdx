@@ -28,6 +28,10 @@ Menu names differ a little between TVs. Clearing the data also removes other rem
 
 The build script signs ad hoc by default, and that signature changes with every build. macOS then treats the new build as a different program. Choose **Always Allow**, or build with a fixed `SIGN_IDENTITY` (see [getting started](/getting-started#build-and-open)). `padbarctl` can trigger the same question after it is rebuilt.
 
+## The TV switches its keyboard
+
+Padbar tells the TV that it can type text, and some TVs then change their keyboard. Turn off **Type on the TV** under **Settings → General**. The text field and the current app name are then not available. `padbarctl` still offers text input.
+
 ## The app and the command line pair separately
 
 The app runs in the macOS sandbox, so its list of TVs lives in its own container. `padbarctl` does not see it. Pair each one once. Forgetting a TV in one does not affect the other.

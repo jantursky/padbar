@@ -98,7 +98,7 @@ final class WakeRecorder: @unchecked Sendable {
             discovery: discovery,
             store: store,
             identities: identities,
-            makeRemote: { factory.make(host: $0, $1) }
+            makeRemote: { host, pairing, _ in factory.make(host: host, pairing) }
         )
         model.loadDevices()
         return (model, factory, url)
@@ -205,7 +205,7 @@ final class WakeRecorder: @unchecked Sendable {
             discovery: FakeDiscovery(),
             store: DeviceStore(url: url),
             identities: MemoryIdentityStore(),
-            makeRemote: { RemoteFactory().make(host: $0, $1) },
+            makeRemote: { host, pairing, _ in RemoteFactory().make(host: host, pairing) },
             wakeSender: { try await recorder.send($0) }
         )
         model.loadDevices()
@@ -263,7 +263,7 @@ final class WakeRecorder: @unchecked Sendable {
             discovery: FakeDiscovery(),
             store: DeviceStore(url: url),
             identities: MemoryIdentityStore(),
-            makeRemote: { RemoteFactory().make(host: $0, $1) },
+            makeRemote: { host, pairing, _ in RemoteFactory().make(host: host, pairing) },
             wakeSender: { try await recorder.send($0) }
         )
         model.loadDevices()

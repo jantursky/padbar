@@ -67,7 +67,7 @@ struct RemoteView: View {
             .labelsHidden()
             controls
             AppGrid(model: model, preferences: model.preferences)
-            TextEntry(model: model)
+            if model.preferences.textInput { TextEntry(model: model) }
         case .connecting:
             Notice(symbol: "wifi", title: "Connecting to \(name)…", detail: "This takes a few seconds") {
                 ProgressView().controlSize(.small)

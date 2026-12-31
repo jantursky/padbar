@@ -48,6 +48,9 @@ final class Preferences: ObservableObject {
     /// `nil` sends volume keys to the streaming box like every other key.
     @Published var volumeTV: VolumeTV? { didSet { store(volumeTV, "volumeTV") } }
 
+    /// Off keeps the TV from switching its keyboard when Padbar connects.
+    @Published var textInput: Bool { didSet { defaults.set(textInput, forKey: "textInput") } }
+
     init() {
         func load<T: Decodable>(_ key: String) -> T? {
             UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
@@ -56,6 +59,7 @@ final class Preferences: ObservableObject {
         mapping = load("keyMapping") ?? .standard
         hotKey = load("hotKey") ?? .standard
         volumeTV = load("volumeTV")
+        textInput = UserDefaults.standard.object(forKey: "textInput") as? Bool ?? true
     }
 
     private func store<T: Encodable>(_ value: T, _ key: String) {

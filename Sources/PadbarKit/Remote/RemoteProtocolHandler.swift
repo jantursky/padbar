@@ -20,6 +20,11 @@ struct RemoteProtocolHandler {
     /// True once the TV has finished the handshake and accepts commands.
     private(set) var isReady = false
 
+    /// Without `textInput` the TV is not offered the IME feature, so it leaves its keyboard alone.
+    init(textInput: Bool = true) {
+        if !textInput { features.remove(.ime) }
+    }
+
     mutating func handle(_ message: Padbar_Remote_RemoteMessage) -> Padbar_Remote_RemoteMessage? {
         var reply = Padbar_Remote_RemoteMessage()
         if message.hasConfigure {
