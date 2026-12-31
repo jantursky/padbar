@@ -115,8 +115,18 @@ private struct GeneralSettings: View {
                     }
                 }
                 .frame(height: 48)
+                Divider()
+                HStack {
+                    Text("Type on the TV")
+                    Spacer()
+                    Toggle("Type on the TV", isOn: Binding(get: { preferences.textInput }, set: model.setTextInput))
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                }
+                .frame(height: 48)
             }
             .card()
+            Caption("Turn off if the TV switches its keyboard when Padbar connects.")
             VolumeSettings(model: model, preferences: preferences)
             if let error { Text(error).foregroundStyle(.red) }
             Caption("No account, no cloud. Everything stays on this Mac.")

@@ -29,7 +29,7 @@ final class AppModel: ObservableObject {
     private let store: DeviceStore
     private let identities: IdentityStore
     private let discovery: DiscoveryProviding
-    private let makeRemote: (String, Pairing) -> RemoteProviding
+    private let makeRemote: (String, Pairing, Bool) -> RemoteProviding
     private let wakeSender: (String) async throws -> Void
     private var client: RemoteProviding?
     private var observation: Task<Void, Never>?
@@ -47,7 +47,9 @@ final class AppModel: ObservableObject {
         discovery: DiscoveryProviding = LiveDiscovery(),
         store: DeviceStore = DeviceStore(),
         identities: IdentityStore = KeychainIdentityStore(),
-        makeRemote: @escaping (String, Pairing) -> RemoteProviding = { RemoteClient(host: $0, pairing: $1) },
+        makeRemote: @escaping (String, Pairing, Bool) -> RemoteProviding = {
+            RemoteClient(host: $0, pairing: $1, textInput: $2)
+        },
         wakeSender: @escaping (String) async throws -> Void = { try await WakeOnLAN.send(mac: $0) }
     ) {
         self.discovery = discovery
@@ -159,7 +161,7 @@ final class AppModel: ObservableObject {
                 status = .failed(.notPaired)
                 return
             }
-            let client = makeRemote(device.host, stored)
+            let client = makeRemote(device.host, stored, preferences.textInput)
             self.client = client
             observation = Task {
                 await client.connect()
@@ -309,6 +311,12 @@ final class AppModel: ObservableObject {
             try? await Task.sleep(nanoseconds: 220_000_000)
             litKeys.remove(key)
         }
+    }
+
+    /// The TV learns what the remote can do only while connecting, so a change reconnects.
+    func setTextInput(_ enabled: Bool) {
+        preferences.textInput = enabled
+        connect()
     }
 
     func type(_ text: String) {

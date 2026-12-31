@@ -10,6 +10,7 @@ public actor RemoteClient {
     private let backoff: Backoff
     /// The TV pings every few seconds, so silence means the link is dead.
     private let idleTimeout: Double
+    private let textInput: Bool
 
     private var loop: Task<Void, Never>?
     private var connection: TLSConnection?
@@ -19,17 +20,21 @@ public actor RemoteClient {
     public private(set) var status: ConnectionStatus = .disconnected
     public private(set) var state = RemoteState()
 
+    /// Pass `textInput: false` if connecting makes the TV switch its keyboard. `sendText` and the
+    /// current app are then not available.
     public init(
         host: String,
         port: UInt16 = RemoteClient.port,
         pairing: Pairing,
         backoff: Backoff = Backoff(),
-        idleTimeout: Double = 16
+        idleTimeout: Double = 16,
+        textInput: Bool = true
     ) {
         endpoint = .hostPort(host: .init(host), port: .init(integerLiteral: port))
         self.pairing = pairing
         self.backoff = backoff
         self.idleTimeout = idleTimeout
+        self.textInput = textInput
     }
 
     /// Current status and state, then every change.
@@ -133,7 +138,7 @@ public actor RemoteClient {
     private func session(onReady: () -> Void) async throws {
         let connection = TLSConnection(endpoint: endpoint, identity: pairing.identity, pinnedFingerprint: pairing.serverFingerprint)
         self.connection = connection
-        handler = RemoteProtocolHandler()
+        handler = RemoteProtocolHandler(textInput: textInput)
         setState(handler.state)
         defer {
             watchdog?.cancel()

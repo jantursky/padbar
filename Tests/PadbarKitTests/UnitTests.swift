@@ -69,6 +69,11 @@ import Testing
         #expect(handler.handle(configure(features: 1 | 2))?.configure.code1 == 3)
     }
 
+    @Test func withoutTextInputTheKeyboardFeatureIsNotOffered() {
+        var handler = RemoteProtocolHandler(textInput: false)
+        #expect(handler.handle(configure(features: 1 | 2 | 4))?.configure.code1 == 3)
+    }
+
     @Test func typesIntoTheFocusedField() {
         var handler = RemoteProtocolHandler()
         var inject = Padbar_Remote_RemoteMessage()
