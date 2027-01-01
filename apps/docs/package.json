@@ -15,7 +15,7 @@
   "dependencies": {
     "@fontsource/geist-mono": "^5",
     "@fontsource/inter": "^5",
-    "@fontsource/inter-tight": "^5",
+    "@fontsource/inter-tight": "^6",
     "blume": "2.3.1"
   }
 }
