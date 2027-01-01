@@ -13,7 +13,7 @@
     "validate": "blume validate"
   },
   "dependencies": {
-    "@fontsource/geist-mono": "^5",
+    "@fontsource/geist-mono": "^6",
     "@fontsource/inter": "^5",
     "@fontsource/inter-tight": "^5",
     "blume": "2.3.1"
